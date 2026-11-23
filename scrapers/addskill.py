@@ -294,7 +294,7 @@ def call_gemini(prompt: str):
 
     try:
         return client.models.generate_content(
-            model="gemini-2.0-flash",
+            model="gemini-3.8-flash",
             contents=prompt,
         )
     except Exception as e:
