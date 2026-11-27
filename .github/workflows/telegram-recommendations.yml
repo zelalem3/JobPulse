@@ -1,8 +1,6 @@
 name: Trigger Telegram Job Recommendations
 
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -15,44 +13,20 @@ concurrency:
 jobs:
   trigger:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: mbstring, pdo_pgsql
-          tools: composer:v2
-          coverage: none
-
-      - name: Install backend dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress --no-dev --optimize-autoloader
-
-      - name: Prepare Laravel application
-        run: |
-          cp .env.example .env
-          php artisan key:generate --force
-
-      - name: Send Telegram job recommendations
+      - name: Trigger Laravel Telegram job alerts
         env:
-          APP_ENV: production
-          APP_DEBUG: false
-          DB_CONNECTION: pgsql
-          DB_HOST: ${{ secrets.DB_HOST }}
-          DB_PORT: ${{ secrets.DB_PORT }}
-          DB_DATABASE: ${{ secrets.DB_DATABASE }}
-          DB_USERNAME: ${{ secrets.DB_USERNAME }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          DB_SSLMODE: ${{ secrets.DB_SSLMODE }}
-          QUEUE_CONNECTION: sync
-          CACHE_STORE: array
-          SESSION_DRIVER: array
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET_TOKEN: ${{ secrets.CRON_SECRET_TOKEN }}
         run: |
-          php artisan job-alerts:send
+          test -n "$BACKEND_URL" || { echo "BACKEND_URL secret is required"; exit 1; }
+          test -n "$CRON_SECRET_TOKEN" || { echo "CRON_SECRET_TOKEN secret is required"; exit 1; }
+          echo "::add-mask::$CRON_SECRET_TOKEN"
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --max-time 120 \
+            --get \
+            --data-urlencode "token=$CRON_SECRET_TOKEN" \
+            "${BACKEND_URL%/}/api/cron/run"
