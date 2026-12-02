@@ -114,7 +114,7 @@ SCRAPERS = [
 
     TelegramChannelScraper("effoyjobs"),
 
-    JosadTelegramScraper("josad_software"),
+    // JosadTelegramScraper("josad_software"),
     EtcarrerTelegramScraper("etcareersjobs"),
     JobsEthioTelegramScraper("jobs_in_ethio"),
     NgoJobEthiopiaTelegramScraper("ngojobethiopia"),
