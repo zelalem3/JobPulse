@@ -2,6 +2,12 @@ name: Run JobPulse Scrapers
 
 on:
   workflow_dispatch:
+    inputs:
+      scrapers:
+        description: 'Space-separated scraper names (e.g. Afriwork LinkedIn). Leave empty to run all.'
+        required: false
+        type: string
+        default: ''
 
 jobs:
   scrape:
@@ -42,6 +48,12 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_STRING_SESSION: ${{ secrets.TELEGRAM_STRING_SESSION }}
           REDIS_HOST: ${{ secrets.REDIS_HOST }}
-          REDIS_PORT: ${{secrets.REDIS_PORT }}
-
-        run: python run.py
+          REDIS_PORT: ${{ secrets.REDIS_PORT }}
+        run: |
+          if [ -n "${{ github.event.inputs.scrapers }}" ]; then
+            echo "Running selected scrapers: ${{ github.event.inputs.scrapers }}"
+            python run.py --scrapers ${{ github.event.inputs.scrapers }}
+          else
+            echo "Running all scrapers"
+            python run.py
+          fi

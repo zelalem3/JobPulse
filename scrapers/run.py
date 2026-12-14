@@ -4,6 +4,7 @@ import time
 import redis
 import os
 from dotenv import load_dotenv
+import argparse
 
 # ==========================================================
 # Scrapers
@@ -126,6 +127,29 @@ SCRAPERS = [
 ]
 
 
+
+def get_scrapers(selected: list[str] | None = None) -> list:
+    """
+    Return the list of scrapers to run.
+    
+    If `selected` is None or empty → run all scrapers.
+    Otherwise only return scrapers whose .name matches (case-insensitive).
+    """
+    if not selected:
+        return SCRAPERS
+
+    selected_lower = {name.lower() for name in selected}
+    matched = [s for s in SCRAPERS if s.name.lower() in selected_lower]
+
+    # Helpful feedback
+    found_names = {s.name for s in matched}
+    for name in selected:
+        if name.lower() not in {n.lower() for n in found_names}:
+            print(f"⚠️  Warning: No scraper found with name '{name}'")
+
+    return matched
+
+
 # ==========================================================
 # Helpers
 # ==========================================================
@@ -197,54 +221,44 @@ async def run_scraper(scraper, semaphore):
 
             return []
 
-
-async def run_all_scrapers():
+async def run_all_scrapers(scrapers: list | None = None):
     """
-    Run all configured scrapers concurrently.
-
-    Each scraper is isolated so that one failure does not
-    stop the other scrapers.
+    Run the given scrapers concurrently (or all if none provided).
     """
+    scrapers = scrapers or SCRAPERS
 
-    if not SCRAPERS:
+    if not scrapers:
+        print("No scrapers selected.")
         return []
 
-    semaphore = asyncio.Semaphore(
-        MAX_CONCURRENT_SCRAPERS
-    )
+    semaphore = asyncio.Semaphore(MAX_CONCURRENT_SCRAPERS)
 
-    print(
-        f"\nStarting {len(SCRAPERS)} scraper(s)..."
-    )
+    print(f"\nStarting {len(scrapers)} scraper(s)...")
+    for s in scrapers:
+        print(f"  • {s.name}")
 
     results = await asyncio.gather(
-        *(
-            run_scraper(
-                scraper,
-                semaphore,
-            )
-            for scraper in SCRAPERS
-        )
+        *(run_scraper(scraper, semaphore) for scraper in scrapers)
     )
 
     all_jobs = []
-
     for scraper_jobs in results:
         all_jobs.extend(scraper_jobs)
 
     return all_jobs
 
-
 # ==========================================================
 # Main
 # ==========================================================
 
-async def main():
+async def main(selected_scrapers: list[str] | None = None):
 
     print("=" * 60)
     print("Starting JobPulse Scrapers")
     print("=" * 60)
 
+
+    scrapers_to_run = get_scrapers(selected_scrapers)
     # ======================================================
     # Run Scrapers Concurrently
     # ======================================================
@@ -901,23 +915,23 @@ async def main():
 # ==========================================================
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="JobPulse Scraper Runner"
+    )
+    parser.add_argument(
+        "--scrapers",
+        nargs="*",
+        metavar="NAME",
+        help="Run only these scrapers (case-insensitive). "
+             "Example: --scrapers Afriwork LinkedIn"
+    )
+
+    args = parser.parse_args()
 
     try:
-
-        asyncio.run(main())
-
+        asyncio.run(main(selected_scrapers=args.scrapers))
     except KeyboardInterrupt:
-
-        print(
-            "\n\n⏹️ JobPulse scraper interrupted."
-        )
-
+        print("\n\n⏹️  JobPulse scraper interrupted.")
     except Exception as e:
-
-        print(
-            f"\n\n❌ Fatal scraper error: {e}"
-        )
-
-        logger.exception(
-            "Fatal scraper error"
-        )
+        print(f"\n\n❌ Fatal scraper error: {e}")
+        logger.exception("Fatal scraper error")
