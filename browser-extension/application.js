@@ -178,6 +178,59 @@ function suitableForms() {
   });
 }
 
+function inspectPageWithoutForm(site) {
+  const title =
+    document.querySelector("main h1, h1")?.textContent?.trim() ||
+    document.title ||
+    "this job page";
+  const applyControl = Array.from(
+    document.querySelectorAll(
+      'button,a,[role="button"],.job-detail-header-apply-now'
+    )
+  ).find(
+    (element) =>
+      visible(element) &&
+      normalized(element.innerText || element.textContent) === "apply now"
+  );
+  const instructions =
+    site.host === "ethiojobs.net"
+      ? document.querySelector("#how-to-apply-section")
+      : null;
+  const instructionsText = (
+    instructions?.innerText ||
+    instructions?.textContent ||
+    ""
+  )
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^How To Apply\s*/i, "");
+
+  if (instructionsText) {
+    const excerpt =
+      instructionsText.length > 280
+        ? `${instructionsText.slice(0, 277).trimEnd()}...`
+        : instructionsText;
+    const requiresManualContact =
+      /\b(email|in person|telephone|phone|mail|submit (?:your )?cv|send (?:your )?cv)\b/i.test(
+        instructionsText
+      );
+
+    return {
+      message: requiresManualContact
+        ? `Page inspection: "${title}" has no visible online application form. EthioJobs' How To Apply section says: "${excerpt}" JobPulse cannot email or deliver documents, so follow those instructions manually.`
+        : `Page inspection: "${title}" has no visible application form. EthioJobs' How To Apply section says: "${excerpt}" Open the site's Apply Now action, then retry if an online form appears.`,
+      canRetry: !requiresManualContact,
+    };
+  }
+
+  return {
+    message: applyControl
+      ? `Page inspection: "${title}" has an Apply Now action, but no application form is open. Click Apply Now on the page; then retry if a supported form appears.`
+      : `Page inspection: "${title}" has no supported application form. Open the site's application form, then retry.`,
+    canRetry: true,
+  };
+}
+
 function setFieldValue(field, value) {
   if (!value || field.disabled || field.readOnly || field.value) return false;
   if (
@@ -305,17 +358,20 @@ async function runApplication(context, site) {
 
   const forms = suitableForms();
   if (forms.length !== 1) {
+    const inspection =
+      forms.length === 0 ? inspectPageWithoutForm(site) : null;
     await reportResult(
       {
         status: "blocked",
         site: site.name,
-        message:
-          forms.length > 1
-            ? "More than one possible application form was found. To avoid submitting the wrong form, continue manually."
-            : "No supported application form was found on this page. Continue manually or open the application form and retry.",
+        message: inspection
+          ? inspection.message
+          : "More than one possible application form was found. To avoid submitting the wrong form, continue manually.",
       },
       context.job,
-      () => runApplication({ ...context, filledFields }, site),
+      inspection?.canRetry
+        ? () => runApplication({ ...context, filledFields }, site)
+        : null,
       filledFields
     );
     return;

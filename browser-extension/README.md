@@ -19,6 +19,8 @@ The profile's reusable cover letter can be a template. Supported placeholders in
 
 The supported domains are LinkedIn, Afriwork, HahuJobs, EthioJobs.net, EthioJobs.org.et, EthioJobs.info, and Ethio NGO Jobs. These sites can change their application forms at any time. The extension only fills fields it can identify from the profile and submits when all visible required fields are populated and an explicit final submit button is found.
 
+When no form is visible on an EthioJobs.net page, the extension checks the page's **How To Apply** text and shows a short inspection summary. If the listing requires email or other manual contact, JobPulse reports that it cannot send documents and does not offer a misleading retry. This is page-text inspection, not AI vision.
+
 This first pass matches form labels to profile fields; it does not use an LLM to write cover letters or answer screening questions. It stops and reports when it encounters a CAPTCHA, verification step, sign-in form, unsupported or ambiguous form, or unanswered required question. It does not bypass those checks or invent answers. If the site does not confirm submission, JobPulse reports that the result could not be verified. Use automation only where the job site's rules permit it.
 
 For local development, the extension also recognizes `http://localhost:5173` and `http://127.0.0.1:5173`. If the JobPulse frontend is served from another origin, add that origin to the extension's `host_permissions` and JobPulse content-script matches before loading it.
