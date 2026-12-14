@@ -10,6 +10,36 @@ const SITE_NAMES = [
 
 const FORM_WAIT_MS = 1200;
 const valueForField = globalThis.JobPulseProfileMapping.valueForField;
+const AI_PROFILE_KEY_LABELS = {
+  first_name: "first name",
+  last_name: "last name",
+  full_name: "full name",
+  email: "email",
+  phone: "phone",
+  headline: "headline",
+  bio: "professional summary",
+  work_experience: "work experience",
+  education: "education",
+  skills: "skills",
+  cover_letter: "cover letter",
+  resume: "resume upload",
+  linkedin_url: "linkedin url",
+  github_url: "github",
+  portfolio_url: "portfolio",
+  location: "location",
+  availability: "availability",
+  notice_period: "notice period",
+  authorized_to_work: "authorized to work",
+  requires_sponsorship: "visa sponsorship",
+  willing_to_relocate: "willing to relocate",
+  expected_salary: "expected salary",
+  employment_type: "employment type",
+  preferred_locations: "preferred locations",
+  languages: "languages",
+  certifications: "certifications",
+  projects: "projects",
+  years_of_experience: "years of experience",
+};
 
 function matchingSite() {
   return SITE_NAMES.find(
@@ -231,6 +261,249 @@ function inspectPageWithoutForm(site) {
   };
 }
 
+function sanitizeInspectionText(value, maxLength) {
+  return String(value ?? "")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email redacted]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+function inspectionFieldLabel(field) {
+  return sanitizeInspectionText(
+    [
+      ...Array.from(field.labels ?? []).map(
+        (label) => label.innerText || label.textContent || ""
+      ),
+      field.getAttribute("aria-label"),
+      field.getAttribute("placeholder"),
+    ]
+      .filter(Boolean)
+      .join(" "),
+    200
+  );
+}
+
+function collectPageInspectionSnapshot() {
+  const root =
+    document.querySelector("main") ||
+    document.querySelector("article") ||
+    document.body;
+  const visibleForms = Array.from(document.forms)
+    .filter(visible)
+    .slice(0, 20);
+  const formIdByElement = new Map(
+    visibleForms.map((form, index) => [form, `form-${index}`])
+  );
+  const fieldIdByElement = new Map();
+  const controlElementById = new Map();
+  const fieldElementById = new Map();
+  const formElementById = new Map();
+  const forms = visibleForms.map((form, index) => {
+    const id = `form-${index}`;
+    formElementById.set(id, form);
+    const fieldIds = [];
+    for (const field of Array.from(
+      form.querySelectorAll("input,textarea,select")
+    ).filter(visible)) {
+      if (field.type === "password") continue;
+      const fieldId = `field-${fieldIdByElement.size}`;
+      fieldIdByElement.set(field, fieldId);
+      fieldElementById.set(fieldId, field);
+      fieldIds.push(fieldId);
+    }
+
+    return { id, field_ids: fieldIds };
+  });
+  const fields = Array.from(fieldIdByElement, ([field, id]) => ({
+    id,
+    form_id: formIdByElement.get(field.closest("form")) ?? null,
+    label: inspectionFieldLabel(field),
+    type:
+      field instanceof HTMLTextAreaElement
+        ? "textarea"
+        : field instanceof HTMLSelectElement
+          ? "select"
+          : field.type || "text",
+    required: Boolean(field.required || field.getAttribute("aria-required") === "true"),
+  }));
+  const controls = Array.from(
+    document.querySelectorAll(
+      'button,a,[role="button"],input[type="submit"],input[type="button"],.job-detail-header-apply-now'
+    )
+  )
+    .filter(visible)
+    .map((element) => {
+      const label = sanitizeInspectionText(
+        element.innerText ||
+          element.value ||
+          element.getAttribute("aria-label") ||
+          element.textContent,
+        200
+      );
+      if (!label) return null;
+
+      const id = `control-${controlElementById.size}`;
+      controlElementById.set(id, element);
+      return {
+        id,
+        label,
+        tag: element.tagName.toLowerCase(),
+        disabled: Boolean(element.disabled),
+        target_blank: element.getAttribute("target") === "_blank",
+        form_id: formIdByElement.get(element.closest("form")) ?? null,
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 100);
+
+  const skippedTextSelector =
+    'input,textarea,select,button,a,form,script,style,nav,header,footer,[aria-hidden="true"],#jobpulse-auto-apply-host';
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const textParts = [];
+  while (walker.nextNode()) {
+    const textNode = walker.currentNode;
+    const parent = textNode.parentElement;
+    if (!parent || !visible(parent) || parent.closest(skippedTextSelector)) continue;
+    textParts.push(textNode.nodeValue ?? "");
+  }
+  const title = sanitizeInspectionText(
+    document.querySelector("main h1, h1")?.textContent || document.title,
+    200
+  );
+  const pageText = sanitizeInspectionText(textParts.join(" "), 7000) || title;
+
+  return {
+    page: { title, text: pageText, controls, fields, forms },
+    controlElementById,
+    fieldElementById,
+    fieldIdByElement,
+    formElementById,
+  };
+}
+
+async function requestAiPageInspection(snapshot) {
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "INSPECT_AUTO_APPLY_PAGE",
+      page: snapshot.page,
+    });
+    if (!response?.ok || !response.analysis) {
+      return {
+        ok: false,
+        message:
+          response?.message || "The AI page inspection did not return a result.",
+      };
+    }
+
+    return { ok: true, analysis: response.analysis };
+  } catch (error) {
+    console.error("Could not request AI page inspection:", error);
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "The AI page inspection request failed.",
+    };
+  }
+}
+
+function needsAiFieldHints(form, context) {
+  return Array.from(form.querySelectorAll("input,textarea,select"))
+    .filter(visible)
+    .some((field) => {
+      const label = fieldLabel(field);
+      if (field instanceof HTMLInputElement && field.type === "file") {
+        return !/\b(resume|cv|curriculum vitae)\b/.test(label);
+      }
+
+      return (
+        field.required &&
+        !valueForField(label, context.profile, context.job)
+      );
+    });
+}
+
+function aiMappedProfileKey(field, form, snapshot, analysis) {
+  const fieldId = snapshot?.fieldIdByElement.get(field);
+  if (!fieldId || !analysis) return null;
+  const fieldData = snapshot.page.fields.find((item) => item.id === fieldId);
+  if (!fieldData || snapshot.formElementById.get(fieldData.form_id) !== form) {
+    return null;
+  }
+
+  const mapping = analysis.field_mappings?.find(
+    (item) => item.field_id === fieldId && item.confidence >= 0.85
+  );
+  const profileKey = mapping?.profile_key;
+  if (!AI_PROFILE_KEY_LABELS[profileKey]) return null;
+  if (
+    profileKey === "resume" &&
+    !(field instanceof HTMLInputElement && field.type === "file")
+  ) {
+    return null;
+  }
+  if (
+    profileKey === "cover_letter" &&
+    !/\b(cover letter|application statement)\b/.test(normalized(fieldLabel(field)))
+  ) {
+    return null;
+  }
+
+  return profileKey;
+}
+
+function safeAiApplyControl(element) {
+  if (
+    !visible(element) ||
+    element.disabled ||
+    element.getAttribute("aria-disabled") === "true" ||
+    element.target === "_blank"
+  ) {
+    return false;
+  }
+
+  const label = normalized(
+    element.innerText ||
+      element.value ||
+      element.getAttribute("aria-label") ||
+      element.textContent
+  );
+  if (!/\b(apply|application)\b/.test(label)) return false;
+
+  if (element instanceof HTMLAnchorElement) {
+    try {
+      const target = new URL(element.href, location.href);
+      return (
+        target.protocol === "https:" &&
+        target.origin === location.origin &&
+        !target.username &&
+        !target.password
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function safeAiApplicationForm(form) {
+  if (!visible(form)) return false;
+  const fields = Array.from(
+    form.querySelectorAll("input,textarea,select")
+  ).filter(visible);
+  const submitButton = findSubmitButton(form);
+  return (
+    fields.length > 0 &&
+    !fields.some(
+      (field) => field instanceof HTMLInputElement && field.type === "password"
+    ) &&
+    Boolean(submitButton && !submitButton.disabled)
+  );
+}
+
 function setFieldValue(field, value) {
   if (!value || field.disabled || field.readOnly || field.value) return false;
   if (
@@ -356,20 +629,86 @@ async function runApplication(context, site) {
     return;
   }
 
-  const forms = suitableForms();
+  let forms = suitableForms();
+  let snapshot = null;
+  let analysis = null;
+  let aiInspectionError = null;
+  if (forms.length !== 1 || needsAiFieldHints(forms[0], context)) {
+    showStatus("AI is inspecting the application page...");
+    snapshot = collectPageInspectionSnapshot();
+    const inspectionResult = await requestAiPageInspection(snapshot);
+    if (inspectionResult.ok) {
+      analysis = inspectionResult.analysis;
+      if (forms.length !== 1 && analysis.form_id && analysis.form_confidence >= 0.9) {
+        const candidate = snapshot.formElementById.get(analysis.form_id);
+        if (safeAiApplicationForm(candidate)) forms = [candidate];
+      }
+
+      if (forms.length === 0) {
+        const localInspection = inspectPageWithoutForm(site);
+        const isManualRoute =
+          !localInspection.canRetry ||
+          ["manual_application", "sign_in", "blocked"].includes(
+            analysis.page_type
+          );
+        const control = snapshot.controlElementById.get(
+          analysis.apply_control_id
+        );
+        if (
+          !isManualRoute &&
+          !context.aiActionAttempted &&
+          analysis.apply_confidence >= 0.9 &&
+          safeAiApplyControl(control)
+        ) {
+          const marked = await chrome.runtime.sendMessage({
+            type: "MARK_AUTO_APPLY_ACTION_ATTEMPTED",
+          });
+          if (marked?.ok) {
+            showStatus("AI found the application action. Opening it to inspect the form...");
+            control.click();
+            await new Promise((resolve) =>
+              window.setTimeout(resolve, FORM_WAIT_MS)
+            );
+            await runApplication(
+              { ...context, aiActionAttempted: true, filledFields },
+              site
+            );
+            return;
+          }
+          aiInspectionError =
+            marked?.message || "Could not safely track the application action.";
+        }
+      }
+    } else {
+      aiInspectionError = inspectionResult.message;
+    }
+  }
+
   if (forms.length !== 1) {
     const inspection =
       forms.length === 0 ? inspectPageWithoutForm(site) : null;
+    const summary = analysis?.summary
+      ? ` AI inspection: ${analysis.summary}`
+      : "";
+    const inspectionError = aiInspectionError
+      ? ` AI inspection unavailable: ${aiInspectionError}`
+      : "";
+    const manualRoute =
+      (Boolean(inspection) && !inspection.canRetry) ||
+      ["manual_application", "sign_in", "blocked"].includes(
+        analysis?.page_type
+      );
+    const message = inspection
+      ? `${inspection.message}${summary}${inspectionError}`
+      : `More than one possible application form was found. To avoid submitting the wrong form, continue manually.${summary}${inspectionError}`;
     await reportResult(
       {
         status: "blocked",
         site: site.name,
-        message: inspection
-          ? inspection.message
-          : "More than one possible application form was found. To avoid submitting the wrong form, continue manually.",
+        message,
       },
       context.job,
-      inspection?.canRetry
+      !manualRoute
         ? () => runApplication({ ...context, filledFields }, site)
         : null,
       filledFields
@@ -385,6 +724,11 @@ async function runApplication(context, site) {
 
   for (const field of fields) {
     const label = fieldLabel(field);
+    const aiProfileKey = aiMappedProfileKey(field, form, snapshot, analysis);
+    const mappedLabel =
+      aiProfileKey && aiProfileKey !== "resume"
+        ? AI_PROFILE_KEY_LABELS[aiProfileKey]
+        : "";
     if (field instanceof HTMLInputElement && field.type === "password") {
       await reportResult(
         {
@@ -400,7 +744,10 @@ async function runApplication(context, site) {
     }
 
     if (field instanceof HTMLInputElement && field.type === "file") {
-      if (/\b(resume|cv|curriculum vitae)\b/.test(label)) {
+      if (
+        /\b(resume|cv|curriculum vitae)\b/.test(label) ||
+        aiProfileKey === "resume"
+      ) {
         hasResumeField = true;
         if (attachResume(field, context.resume)) {
           filledFields.push({
@@ -413,9 +760,14 @@ async function runApplication(context, site) {
       continue;
     }
 
-    const value = valueForField(label, context.profile, context.job);
+    const value =
+      valueForField(label, context.profile, context.job) ||
+      (mappedLabel
+        ? valueForField(mappedLabel, context.profile, context.job)
+        : "");
+    const effectiveLabel = label || mappedLabel;
     if (
-      /\b(cover letter|application statement)\b/.test(label) &&
+      /\b(cover letter|application statement)\b/.test(effectiveLabel) &&
       context.profile.cover_letter?.trim() &&
       !value
     ) {
@@ -446,7 +798,7 @@ async function runApplication(context, site) {
       {
         status: "blocked",
         site: site.name,
-        message: "No CV upload field was found. To ensure your CV is included, the application was not submitted.",
+        message: `No CV upload field was found. To ensure your CV is included, the application was not submitted.${aiInspectionError ? ` AI inspection unavailable: ${aiInspectionError}` : ""}`,
       },
       context.job,
       () => runApplication({ ...context, filledFields }, site),
@@ -465,7 +817,7 @@ async function runApplication(context, site) {
       {
         status: "blocked",
         site: site.name,
-        message: `Required information is missing (${missingLabels}). Review the form manually; no application was submitted.`,
+        message: `Required information is missing (${missingLabels}). Review the form manually; no application was submitted.${aiInspectionError ? ` AI inspection unavailable: ${aiInspectionError}` : ""}`,
       },
       context.job,
       () => runApplication({ ...context, filledFields }, site),
@@ -480,7 +832,7 @@ async function runApplication(context, site) {
       {
         status: "blocked",
         site: site.name,
-        message: "A supported final submit button was not found. The form was filled but not submitted.",
+        message: `A supported final submit button was not found. The form was filled but not submitted.${aiInspectionError ? ` AI inspection unavailable: ${aiInspectionError}` : ""}`,
       },
       context.job,
       () => runApplication({ ...context, filledFields }, site),

@@ -370,12 +370,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     const auth = { apiBaseUrl, token: message.payload.token };
-    void updateAutoApplyAuth(apiBaseUrl, message.payload.token);
     applicationStarting = true;
     (async () => {
       let tabId;
       let attempt;
       try {
+        await updateAutoApplyAuth(apiBaseUrl, message.payload.token);
         const existing = await chrome.storage.session.get(
           ACTIVE_APPLICATION_KEY
         );
@@ -486,6 +486,154 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
     })();
 
+    return true;
+  }
+
+  if (message?.type === "INSPECT_AUTO_APPLY_PAGE") {
+    const tabId = sender.tab?.id;
+    let senderHost;
+    try {
+      senderHost = new URL(sender.url).hostname;
+    } catch {
+      sendResponse({ ok: false, message: "Page inspection is only available on a supported job site." });
+      return false;
+    }
+
+    if (
+      typeof tabId !== "number" ||
+      sender.frameId !== 0 ||
+      !isSupportedHost(senderHost) ||
+      !message.page ||
+      JSON.stringify(message.page).length > 60000
+    ) {
+      sendResponse({ ok: false, message: "The page inspection request was invalid." });
+      return false;
+    }
+
+    void (async () => {
+      const activeResult = await chrome.storage.session.get(
+        ACTIVE_APPLICATION_KEY
+      );
+      const active = activeResult[ACTIVE_APPLICATION_KEY];
+      if (active?.tabId !== tabId) {
+        sendResponse({
+          ok: false,
+          message: "Start the application from JobPulse before inspecting a page.",
+        });
+        return;
+      }
+
+      if ((active.aiInspectionCount ?? 0) >= 3) {
+        sendResponse({
+          ok: false,
+          message: "The page inspection limit was reached for this application.",
+        });
+        return;
+      }
+
+      const authResult = await chrome.storage.session.get(AUTO_APPLY_AUTH_KEY);
+      const auth = authResult[AUTO_APPLY_AUTH_KEY];
+      if (!auth) {
+        sendResponse({
+          ok: false,
+          message: "Sign in to JobPulse before using AI page inspection.",
+        });
+        return;
+      }
+
+      await chrome.storage.session.set({
+        [ACTIVE_APPLICATION_KEY]: {
+          ...active,
+          aiInspectionCount: (active.aiInspectionCount ?? 0) + 1,
+        },
+      });
+
+      const response = await authenticatedRequest(
+        auth,
+        "/api/auto-apply/inspect-page",
+        {
+          method: "POST",
+          body: JSON.stringify({ page: message.page }),
+        }
+      );
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        sendResponse({
+          ok: false,
+          message:
+            typeof body?.message === "string"
+              ? body.message
+              : `AI page inspection failed (HTTP ${response.status}).`,
+        });
+        return;
+      }
+      if (!body?.analysis || typeof body.analysis !== "object") {
+        sendResponse({
+          ok: false,
+          message: "The AI page inspection returned an invalid response.",
+        });
+        return;
+      }
+
+      sendResponse({ ok: true, analysis: body.analysis });
+    })().catch((error) => {
+      console.error("Could not inspect the job application page:", error);
+      sendResponse({
+        ok: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : "AI page inspection failed.",
+      });
+    });
+    return true;
+  }
+
+  if (message?.type === "MARK_AUTO_APPLY_ACTION_ATTEMPTED") {
+    const tabId = sender.tab?.id;
+    let senderHost;
+    try {
+      senderHost = new URL(sender.url).hostname;
+    } catch {
+      sendResponse({ ok: false, message: "Could not safely track this action." });
+      return false;
+    }
+
+    if (
+      typeof tabId !== "number" ||
+      sender.frameId !== 0 ||
+      !isSupportedHost(senderHost)
+    ) {
+      sendResponse({ ok: false, message: "Could not safely track this action." });
+      return false;
+    }
+
+    chrome.storage.session
+      .get(ACTIVE_APPLICATION_KEY)
+      .then(async (result) => {
+        const active = result[ACTIVE_APPLICATION_KEY];
+        if (active?.tabId !== tabId || active.aiActionAttempted) {
+          sendResponse({
+            ok: false,
+            message: "An application action was already attempted.",
+          });
+          return;
+        }
+        await chrome.storage.session.set({
+          [ACTIVE_APPLICATION_KEY]: {
+            ...active,
+            aiActionAttempted: true,
+          },
+        });
+        sendResponse({ ok: true });
+      })
+      .catch((error) => {
+        console.error("Could not track the application action:", error);
+        sendResponse({
+          ok: false,
+          message: "Could not safely track the application action.",
+        });
+      });
     return true;
   }
 

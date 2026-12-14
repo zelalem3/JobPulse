@@ -6,14 +6,61 @@ use App\Http\Controllers\Controller;
 use App\Models\AutoApplyAttempt;
 use App\Models\JobListing;
 use App\Models\User;
+use App\Services\JobApplicationPageInspector;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 class AutoApplyController extends Controller
 {
     private const DAILY_LIMIT = 5;
+
+    public function inspectPage(Request $request, JobApplicationPageInspector $inspector)
+    {
+        $validated = $request->validate([
+            'page' => ['required', 'array:title,text,controls,fields,forms'],
+            'page.title' => ['nullable', 'string', 'max:200'],
+            'page.text' => ['required', 'string', 'max:7000'],
+            'page.controls' => ['present', 'array', 'max:100'],
+            'page.controls.*' => ['required', 'array:id,label,tag,disabled,target_blank,form_id'],
+            'page.controls.*.id' => ['required', 'string', 'regex:/^control-\d+$/'],
+            'page.controls.*.label' => ['required', 'string', 'max:200'],
+            'page.controls.*.tag' => ['required', 'string', 'max:20'],
+            'page.controls.*.disabled' => ['required', 'boolean'],
+            'page.controls.*.target_blank' => ['required', 'boolean'],
+            'page.controls.*.form_id' => ['nullable', 'string', 'regex:/^form-\d+$/'],
+            'page.fields' => ['present', 'array', 'max:80'],
+            'page.fields.*' => ['required', 'array:id,form_id,label,type,required'],
+            'page.fields.*.id' => ['required', 'string', 'regex:/^field-\d+$/'],
+            'page.fields.*.form_id' => ['nullable', 'string', 'regex:/^form-\d+$/'],
+            'page.fields.*.label' => ['required', 'string', 'max:200'],
+            'page.fields.*.type' => ['required', 'string', 'max:40'],
+            'page.fields.*.required' => ['required', 'boolean'],
+            'page.forms' => ['present', 'array', 'max:20'],
+            'page.forms.*' => ['required', 'array:id,field_ids'],
+            'page.forms.*.id' => ['required', 'string', 'regex:/^form-\d+$/'],
+            'page.forms.*.field_ids' => ['present', 'array', 'max:80'],
+            'page.forms.*.field_ids.*' => ['required', 'string', 'regex:/^field-\d+$/'],
+        ]);
+
+        if (! config('services.openai.api_key')) {
+            return response()->json([
+                'message' => 'AI page inspection is not configured on the JobPulse server.',
+            ], 503);
+        }
+
+        try {
+            return response()->json([
+                'analysis' => $inspector->inspect($validated['page']),
+            ]);
+        } catch (RuntimeException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 502);
+        }
+    }
 
     public function next(Request $request)
     {

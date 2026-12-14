@@ -75,6 +75,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('auto-apply/attempts', [AutoApplyController::class, 'index']);
     Route::post('auto-apply/attempts', [AutoApplyController::class, 'start']);
     Route::post('auto-apply/manual-attempts', [AutoApplyController::class, 'startManual']);
+    Route::post('auto-apply/inspect-page', [AutoApplyController::class, 'inspectPage'])
+        ->middleware('throttle:10,1');
     Route::post('auto-apply/attempts/{attempt}/result', [AutoApplyController::class, 'report']);
 
     // Job Recommendation

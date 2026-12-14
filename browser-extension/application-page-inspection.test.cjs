@@ -26,7 +26,7 @@ function inspectPage(siteHost, elements) {
   };
 
   vm.runInNewContext(
-    `${applicationSource}\nglobalThis.inspectPageWithoutFormForTest = inspectPageWithoutForm;`,
+    `${applicationSource}\nglobalThis.inspectPageWithoutFormForTest = inspectPageWithoutForm;\nglobalThis.collectPageInspectionSnapshotForTest = collectPageInspectionSnapshot;`,
     context
   );
   return context.inspectPageWithoutFormForTest({ host: siteHost });
@@ -62,5 +62,132 @@ describe("application page inspection", () => {
     assert.equal(result.canRetry, true);
     assert.match(result.message, /QA Engineer/);
     assert.match(result.message, /Click Apply Now/);
+  });
+
+  it("sends field labels but never field values to AI inspection", () => {
+    const form = {
+      getClientRects: () => [{}],
+      querySelectorAll: () => [field],
+    };
+    const field = {
+      type: "email",
+      value: "private-profile-value@example.com",
+      required: true,
+      labels: [{ innerText: "Email address" }],
+      getAttribute: () => null,
+      closest: () => form,
+      getClientRects: () => [{}],
+    };
+    const applyControl = {
+      tagName: "BUTTON",
+      innerText: "Apply Now",
+      disabled: false,
+      getAttribute: () => null,
+      closest: () => form,
+      getClientRects: () => [{}],
+    };
+    const root = {
+      querySelectorAll: () => [applyControl],
+    };
+    const context = {
+      JobPulseProfileMapping: { valueForField() {} },
+      location: { hostname: "unsupported.test" },
+      NodeFilter: { SHOW_TEXT: 4 },
+      HTMLTextAreaElement: class HTMLTextAreaElement {},
+      HTMLSelectElement: class HTMLSelectElement {},
+      document: {
+        title: "Test job page",
+        body: root,
+        forms: [form],
+        querySelectorAll: () => [applyControl],
+        querySelector(selector) {
+          if (selector === "main") return root;
+          if (selector === "main h1, h1") {
+            return { textContent: "Test job page" };
+          }
+          return null;
+        },
+        createTreeWalker() {
+          let visited = false;
+          return {
+            currentNode: null,
+            nextNode() {
+              if (visited) return false;
+              visited = true;
+              this.currentNode = {
+                nodeValue: "Contact private-profile-value@example.com",
+                parentElement: {
+                  getClientRects: () => [{}],
+                  closest: () => null,
+                },
+              };
+              return true;
+            },
+          };
+        },
+      },
+    };
+
+    vm.runInNewContext(
+      `${applicationSource}\nglobalThis.snapshotForTest = collectPageInspectionSnapshot;`,
+      context
+    );
+    const snapshot = context.snapshotForTest();
+
+    assert.equal(snapshot.page.fields[0].label, "Email address");
+    assert.equal("value" in snapshot.page.fields[0], false);
+    assert.equal(
+      JSON.stringify(snapshot.page).includes("private-profile-value"),
+      false
+    );
+    assert.match(snapshot.page.text, /\[email redacted\]/);
+  });
+
+  it("only allows AI-selected Apply links that stay on the same origin", () => {
+    class Anchor {
+      constructor(href) {
+        this.href = href;
+        this.innerText = "Apply Now";
+        this.target = "";
+        this.disabled = false;
+        this.attributes = {};
+      }
+
+      getAttribute(name) {
+        return this.attributes[name] ?? null;
+      }
+
+      getClientRects() {
+        return [{}];
+      }
+    }
+
+    const context = {
+      JobPulseProfileMapping: { valueForField() {} },
+      location: {
+        hostname: "unsupported.test",
+        href: "https://ethiojobs.net/job/123",
+        origin: "https://ethiojobs.net",
+      },
+      URL,
+      HTMLAnchorElement: Anchor,
+    };
+    vm.runInNewContext(
+      `${applicationSource}\nglobalThis.safeApplyControlForTest = safeAiApplyControl;`,
+      context
+    );
+
+    assert.equal(
+      context.safeApplyControlForTest(
+        new Anchor("https://ethiojobs.net/apply/123")
+      ),
+      true
+    );
+    assert.equal(
+      context.safeApplyControlForTest(
+        new Anchor("https://other.example/apply/123")
+      ),
+      false
+    );
   });
 });
