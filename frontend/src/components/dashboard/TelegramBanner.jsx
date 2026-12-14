@@ -1,8 +1,7 @@
 export default function TelegramBanner({ user }) {
-  // Hide banner if already connected
-  if (user?.telegram_username) return null;
+  if (user?.telegram_username || user?.telegram_chat_id) return null;
 
-  const botUsername = "@JobPulsebot1"; 
+  const botUsername = "JobPulse1bot";
 
   return (
     <div className="bg-gradient-to-r from-sky-900 to-slate-900 text-white rounded-2xl p-6 mb-6 shadow-md flex flex-col md:flex-row items-center justify-between gap-4">
@@ -13,13 +12,13 @@ export default function TelegramBanner({ user }) {
           </svg>
         </div>
         <div>
-          <h4 className="text-base font-bold text-white">Never miss a match!</h4>
-          <p className="text-sm text-sky-200">Get instant job alerts sent straight to your Telegram chat the moment they're posted.</p>
+          <h4 className="text-base font-bold text-white">Take matching jobs with you</h4>
+          <p className="text-sm text-sky-200">Get job title, company, location, and a direct link in Telegram when a saved alert finds a match.</p>
         </div>
       </div>
       
       <a
-        href={`https://t.me/${botUsername}?start=${user?.id}`}
+        href={`https://t.me/${botUsername}?start=${encodeURIComponent(String(user?.id ?? ""))}`}
         target="_blank"
         rel="noopener noreferrer"
         className="whitespace-nowrap px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm rounded-xl shadow transition"

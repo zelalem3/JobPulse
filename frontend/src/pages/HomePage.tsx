@@ -6,9 +6,12 @@ import {
   Bookmark,
   Check,
   CheckCircle2,
+  Clock3,
   Code2,
   Compass,
   Search,
+  Send,
+  Smartphone,
   Sparkles,
   TrendingUp,
   Palette,
@@ -109,9 +112,13 @@ const steps = [
 
 export default function HomePage() {
   const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
   const isLoggedIn = Boolean(token);
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
+  const telegramUrl = user?.id
+    ? `https://t.me/JobPulse1bot?start=${encodeURIComponent(String(user.id))}`
+    : null;
 
   const handleSearch = (event?: React.FormEvent, term?: string) => {
     event?.preventDefault();
@@ -374,6 +381,102 @@ export default function HomePage() {
                 <p className="mt-2 text-sm leading-7 text-slate-400">{description}</p>
               </article>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Telegram job alerts */}
+      <section className="border-y border-sky-400/10 bg-gradient-to-br from-sky-950/35 via-[#080d16] to-[#080d16] py-16 sm:py-20 lg:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:gap-16 lg:px-10">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-sky-300/15 bg-sky-300/[0.07] px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-sky-200">
+              <Send size={14} />
+              Job alerts in Telegram
+            </p>
+            <h2 className="mt-4 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.04em] text-white sm:text-4xl">
+              Matching opportunities, delivered where you already check.
+            </h2>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
+              Connect the JobPulse bot and create saved alerts to get matching
+              jobs in your Telegram chat. Each notification includes the title,
+              company, location, and a direct link to the listing, so you can
+              decide quickly whether it is worth exploring.
+            </p>
+            <p className="mt-3 inline-flex items-center gap-2 text-xs leading-5 text-slate-500">
+              <Clock3 size={14} className="shrink-0 text-sky-300" />
+              Alerts are checked on a schedule, currently about every 15
+              minutes, not instantly.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              {telegramUrl ? (
+                <a
+                  href={telegramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-sky-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                >
+                  <Send size={16} />
+                  Connect Telegram bot
+                </a>
+              ) : (
+                <Link
+                  to={isLoggedIn ? "/profile" : "/register"}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-sky-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                >
+                  <Send size={16} />
+                  {isLoggedIn ? "Open Telegram settings" : "Create a free account"}
+                </Link>
+              )}
+              <Link
+                to={isLoggedIn ? "/alerts" : "/register"}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+              >
+                {isLoggedIn ? "Manage job alerts" : "Join and create alerts"}
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-sky-300/15 bg-[#0c1421] p-5 shadow-2xl shadow-sky-950/20 sm:p-7">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-400/10 text-sky-300">
+                  <Smartphone size={20} />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-white">JobPulse bot</p>
+                  <p className="text-xs text-slate-500">Example alert</p>
+                </div>
+              </div>
+              <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+                MATCH
+              </span>
+            </div>
+            <div className="pt-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-sky-300">
+                New job match
+              </p>
+              <h3 className="mt-2 text-lg font-semibold text-white">
+                Backend Developer
+              </h3>
+              <dl className="mt-4 space-y-2 text-sm">
+                <div className="flex gap-2">
+                  <dt className="text-slate-500">Company:</dt>
+                  <dd className="text-slate-300">Company name</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="text-slate-500">Location:</dt>
+                  <dd className="text-slate-300">Job location</dd>
+                </div>
+              </dl>
+              <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-sky-300/10 bg-sky-300/[0.05] px-3 py-2 text-xs font-semibold text-sky-200">
+                View job details <ArrowRight size={13} />
+              </div>
+            </div>
+            <p className="mt-5 border-t border-white/[0.08] pt-4 text-xs leading-5 text-slate-500">
+              Example only. Job matches depend on your saved alert keywords and
+              available listing data.
+            </p>
           </div>
         </div>
       </section>
