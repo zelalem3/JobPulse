@@ -263,7 +263,7 @@ async def main(selected_scrapers: list[str] | None = None):
     # Run Scrapers Concurrently
     # ======================================================
 
-    all_jobs = await run_all_scrapers()
+    all_jobs = await run_all_scrapers(scrapers_to_run)
 
     print("\n===================================")
     print(
