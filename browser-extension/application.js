@@ -104,6 +104,23 @@ function fieldLabel(field) {
       .join(" ");
 }
 
+function fieldHistoryLabel(field) {
+  const label = Array.from(field.labels ?? [])
+    .map((item) => item.innerText || item.textContent || "")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    label ||
+    field.getAttribute("aria-label") ||
+    field.getAttribute("placeholder") ||
+    field.getAttribute("name") ||
+    field.id ||
+    "Application field"
+  );
+}
+
 function pageIsBlocked() {
   const bodyText = normalized(pageText());
   const captcha =
@@ -163,6 +180,12 @@ function suitableForms() {
 
 function setFieldValue(field, value) {
   if (!value || field.disabled || field.readOnly || field.value) return false;
+  if (
+    field instanceof HTMLInputElement &&
+    (field.type === "checkbox" || field.type === "radio")
+  ) {
+    return false;
+  }
 
   if (field instanceof HTMLSelectElement) {
     const option = Array.from(field.options).find((candidate) =>
@@ -232,8 +255,8 @@ function hasSubmissionConfirmation() {
   );
 }
 
-async function reportResult(result, job, onRetry = null) {
-  const report = { ...result, job };
+async function reportResult(result, job, onRetry = null, filledFields = []) {
+  const report = { ...result, job, filledFields };
   showStatus(
     report.message,
     report.status === "blocked" ? "blocked" : "success",
@@ -246,6 +269,8 @@ async function reportResult(result, job, onRetry = null) {
 }
 
 async function runApplication(context, site) {
+  const filledFields = [...(context.filledFields ?? [])];
+
   if (context.submitted) {
     await new Promise((resolve) => window.setTimeout(resolve, 1200));
     await reportResult(
@@ -260,7 +285,9 @@ async function runApplication(context, site) {
             site: site.name,
             message: "The submit action was sent, but the site did not show a confirmation. Check your account before applying again.",
           },
-      context.job
+      context.job,
+      null,
+      context.filledFields ?? []
     );
     return;
   }
@@ -270,7 +297,8 @@ async function runApplication(context, site) {
     await reportResult(
       { status: "blocked", site: site.name, message: blockedReason },
       context.job,
-      () => runApplication(context, site)
+      () => runApplication({ ...context, filledFields }, site),
+      filledFields
     );
     return;
   }
@@ -287,7 +315,8 @@ async function runApplication(context, site) {
             : "No supported application form was found on this page. Continue manually or open the application form and retry.",
       },
       context.job,
-      () => runApplication(context, site)
+      () => runApplication({ ...context, filledFields }, site),
+      filledFields
     );
     return;
   }
@@ -308,7 +337,8 @@ async function runApplication(context, site) {
           message: "A password field was found. Sign in manually; JobPulse never handles job-site passwords.",
         },
         context.job,
-        () => runApplication(context, site)
+        () => runApplication({ ...context, filledFields }, site),
+        filledFields
       );
       return;
     }
@@ -316,7 +346,13 @@ async function runApplication(context, site) {
     if (field instanceof HTMLInputElement && field.type === "file") {
       if (/\b(resume|cv|curriculum vitae)\b/.test(label)) {
         hasResumeField = true;
-        attachResume(field, context.resume);
+        if (attachResume(field, context.resume)) {
+          filledFields.push({
+            label: fieldHistoryLabel(field),
+            name: field.getAttribute("name") || field.id || null,
+            value: context.resume.filename || "resume.pdf",
+          });
+        }
       }
       continue;
     }
@@ -334,11 +370,19 @@ async function runApplication(context, site) {
           message:
             "JobPulse could not render your saved cover-letter template. Review its placeholders and saved profile details, then restart the application; nothing was submitted.",
         },
-        context.job
+        context.job,
+        null,
+        filledFields
       );
       return;
     }
-    if (value) setFieldValue(field, value);
+    if (value && setFieldValue(field, value)) {
+      filledFields.push({
+        label: fieldHistoryLabel(field),
+        name: field.getAttribute("name") || field.id || null,
+        value: String(field.value ?? ""),
+      });
+    }
   }
 
   if (!hasResumeField) {
@@ -349,7 +393,8 @@ async function runApplication(context, site) {
         message: "No CV upload field was found. To ensure your CV is included, the application was not submitted.",
       },
       context.job,
-      () => runApplication(context, site)
+      () => runApplication({ ...context, filledFields }, site),
+      filledFields
     );
     return;
   }
@@ -367,7 +412,8 @@ async function runApplication(context, site) {
         message: `Required information is missing (${missingLabels}). Review the form manually; no application was submitted.`,
       },
       context.job,
-      () => runApplication(context, site)
+      () => runApplication({ ...context, filledFields }, site),
+      filledFields
     );
     return;
   }
@@ -381,7 +427,8 @@ async function runApplication(context, site) {
         message: "A supported final submit button was not found. The form was filled but not submitted.",
       },
       context.job,
-      () => runApplication(context, site)
+      () => runApplication({ ...context, filledFields }, site),
+      filledFields
     );
     return;
   }
@@ -389,6 +436,7 @@ async function runApplication(context, site) {
   showStatus(`Submitting your application on ${site.name}...`);
   const submittedState = await chrome.runtime.sendMessage({
     type: "MARK_AUTO_APPLY_SUBMITTED",
+    filledFields,
   });
   if (!submittedState?.ok) {
     await reportResult(
@@ -398,7 +446,8 @@ async function runApplication(context, site) {
         message: "Could not safely track submission state, so the form was not submitted.",
       },
       context.job,
-      () => runApplication(context, site)
+      () => runApplication({ ...context, filledFields }, site),
+      filledFields
     );
     return;
   }
@@ -412,7 +461,9 @@ async function runApplication(context, site) {
           site: site.name,
           message: `The site confirmed your application was submitted on ${site.name}.`,
         },
-        context.job
+        context.job,
+        null,
+        filledFields
       );
       return;
     }
@@ -423,7 +474,9 @@ async function runApplication(context, site) {
         site: site.name,
         message: "The submit action was sent, but the site did not show a confirmation. Check your account before applying again.",
       },
-      context.job
+      context.job,
+      null,
+      filledFields
     );
   }, 2500);
 }

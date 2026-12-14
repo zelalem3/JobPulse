@@ -168,16 +168,21 @@ async function authenticatedRequest(auth, path, options = {}) {
 }
 
 async function saveAutoApplyResult(auth, attemptId, result) {
+  const body = {
+    status: result.status,
+    site: result.site,
+    message: result.message,
+  };
+  if (Array.isArray(result.filledFields)) {
+    body.filled_fields = result.filledFields;
+  }
+
   const response = await authenticatedRequest(
     auth,
     `/api/auto-apply/attempts/${attemptId}/result`,
     {
       method: "POST",
-      body: JSON.stringify({
-        status: result.status,
-        site: result.site,
-        message: result.message,
-      }),
+      body: JSON.stringify(body),
     }
   );
   if (!response.ok) {
@@ -359,10 +364,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
 
+    const auth = { apiBaseUrl, token: message.payload.token };
     void updateAutoApplyAuth(apiBaseUrl, message.payload.token);
     applicationStarting = true;
     (async () => {
       let tabId;
+      let attempt;
       try {
         const existing = await chrome.storage.session.get(
           ACTIVE_APPLICATION_KEY
@@ -376,6 +383,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
 
+        const startResponse = await authenticatedRequest(
+          auth,
+          "/api/auto-apply/manual-attempts",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              job_listing_id: message.payload.job.id,
+            }),
+          }
+        );
+        if (startResponse.status === 401) {
+          await updateAutoApplyAuth(apiBaseUrl, null);
+          throw new Error("Sign in to JobPulse again before starting an application.");
+        }
+        const started = await startResponse.json();
+        if (!startResponse.ok) {
+          throw new Error(
+            started.message || `Could not create application history (${startResponse.status}).`
+          );
+        }
+        attempt = started.attempt;
+        const job = started.job ?? message.payload.job;
+        if (!isAllowedApplicationUrl(job.url)) {
+          const result = {
+            status: "blocked",
+            site: targetUrl.hostname,
+            message: "The job link changed to an unsupported or insecure application site. No application was opened.",
+          };
+          await saveAutoApplyResult(auth, attempt.id, result);
+          sendResponse({ ok: false, message: result.message });
+          return;
+        }
+
         const tab = await chrome.tabs.create({
           url: "about:blank",
           active: true,
@@ -385,7 +425,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         tabId = tab.id;
         await chrome.storage.session.set({
-          [ACTIVE_APPLICATION_KEY]: { tabId, job: message.payload.job },
+          [ACTIVE_APPLICATION_KEY]: {
+            tabId,
+            job,
+            autoApplyAttemptId: attempt.id,
+            automated: false,
+          },
         });
 
         const applicationProfile = await loadApplicationProfile(
@@ -396,23 +441,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await chrome.storage.session.set({
           [ACTIVE_APPLICATION_KEY]: {
             tabId,
-            job: message.payload.job,
+            job,
+            autoApplyAttemptId: attempt.id,
+            automated: false,
             ...applicationProfile,
           },
         });
-        await chrome.tabs.update(tabId, { url: targetUrl.href });
+        await chrome.tabs.update(tabId, { url: new URL(job.url).href });
         sendResponse({
           ok: true,
           message: "Application opened. The extension will report its result on the job site.",
         });
       } catch (error) {
         console.error("Could not start JobPulse application:", error);
+        const errorMessage =
+          error instanceof Error
+            ? error.message
+            : "Could not open the application page.";
+        if (attempt?.id) {
+          try {
+            await saveAutoApplyResult(auth, attempt.id, {
+              status: "failed",
+              message: errorMessage,
+            });
+          } catch (reportError) {
+            console.error("Could not report the failed manual application:", reportError);
+          }
+        }
         sendResponse({
           ok: false,
-          message:
-            error instanceof Error
-              ? error.message
-              : "Could not open the application page.",
+          message: errorMessage,
         });
         if (typeof tabId === "number") {
           await chrome.storage.session.remove(ACTIVE_APPLICATION_KEY);
@@ -465,7 +523,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
         await chrome.storage.session.set({
-          [key]: { ...context, submitted: true },
+          [key]: {
+            ...context,
+            submitted: true,
+            filledFields: message.filledFields ?? context.filledFields ?? [],
+          },
         });
         sendResponse({ ok: true });
       })
@@ -490,6 +552,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           [ACTIVE_APPLICATION_KEY]: {
             ...active,
             lastStatus: message.result?.status,
+            filledFields:
+              message.result?.filledFields ?? active.filledFields ?? [],
           },
         });
 
@@ -498,7 +562,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const auth = authResult[AUTO_APPLY_AUTH_KEY];
           if (auth) {
             try {
-              await saveAutoApplyResult(auth, active.autoApplyAttemptId, message.result);
+              await saveAutoApplyResult(auth, active.autoApplyAttemptId, {
+                ...message.result,
+                filledFields:
+                  message.result?.filledFields ?? active.filledFields ?? [],
+              });
             } catch (error) {
               console.error("Could not save the application result:", error);
             }
@@ -536,12 +604,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 async function notifyJobPulseTabs(result) {
   const tabs = await chrome.tabs.query({ url: JOBPULSE_URL_PATTERNS });
+  const publicResult = { ...result };
+  delete publicResult.filledFields;
   await Promise.all(
     tabs
       .filter((tab) => typeof tab.id === "number")
       .map((tab) =>
         chrome.tabs
-          .sendMessage(tab.id, { type: "AUTO_APPLY_REPORT", result })
+          .sendMessage(tab.id, { type: "AUTO_APPLY_REPORT", result: publicResult })
           .catch(() => undefined)
       )
   );
@@ -561,6 +631,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
             await saveAutoApplyResult(auth, active.autoApplyAttemptId, {
               status: "failed",
               message: "The application tab was closed before a result was recorded.",
+              filledFields: active.filledFields ?? [],
             });
           } catch (error) {
             console.error("Could not report the closed application tab:", error);
@@ -592,6 +663,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     const report = {
       status: "blocked",
       job: context.job,
+      filledFields: context.filledFields ?? [],
       message:
         "The job site redirected to an unsupported application provider. Continue manually; no automatic submission was attempted there.",
     };
