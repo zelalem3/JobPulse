@@ -245,6 +245,7 @@ Use the Chrome extension to start an application from a JobPulse job page or aut
 - 🧩 Fill fields that can be confidently matched to profile data.
 - ✅ Submit only when a clear final submit action is available and required fields are filled.
 - 🛑 Stop and report CAPTCHA, verification, unsupported forms, and unanswered required questions rather than bypassing them or guessing.
+- 🧾 Review alert-driven and manually started attempts in the dashboard, including saved job details and the exact values JobPulse inserted. The history stores a CV filename only, never a copy of the CV file.
 
 The extension is an experimental first pass; it matches form labels rather than generating AI answers, and websites can change their forms. Some applications will require manual completion. Install instructions are in [`browser-extension/README.md`](./browser-extension/README.md). For production, configure `RESUME_DISK_DRIVER=s3` with private S3-compatible storage, or use a persistent private disk; the default local disk may be ephemeral on hosted services.
 

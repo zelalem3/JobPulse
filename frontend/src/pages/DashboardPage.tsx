@@ -11,6 +11,7 @@ import TopCompaniesCard from "../components/dashboard/TopCompaniesCard";
 import SavedJobs from "../components/dashboard/SavedJobs";
 import RecommendedJobs from "../components/dashboard/RecommendedJobsSection";
 import BrowserExtensionInstallCard from "../components/dashboard/BrowserExtensionInstallCard";
+import ApplicationHistory from "../components/dashboard/ApplicationHistory";
 import TelegramBanner from "../components/dashboard/TelegramBanner";
 import Spinner from "../components/Spinner";
 
@@ -70,6 +71,8 @@ export default function DashboardPage() {
         <BrowserExtensionInstallCard />
 
         <TelegramBanner user={user} />
+
+        <ApplicationHistory />
 
         <DashboardStatsGrid stats={stats} />
 
