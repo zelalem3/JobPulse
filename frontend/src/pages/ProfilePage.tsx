@@ -115,6 +115,22 @@ const employmentTypeOptions: { value: EmploymentType; label: string }[] = [
   { value: 'freelance', label: 'Freelance' },
 ];
 
+const starterCoverLetterTemplate = `Application: {{job_title}}
+
+Dear Hiring Manager,
+
+I am applying for the {{job_title}} role{{company_clause}}. {{profile_summary}}
+
+{{#engineering}}I have designed, built, and deployed production applications end-to-end, handling API architecture, database optimization, automated pipelines, and third-party integrations with minimal oversight.{{/engineering}}
+{{#operations}}I excel at breaking down ambiguous workflows, researching technical tools, documenting processes clearly, and delivering accurate outputs on strict deadlines without repeated reminders.{{/operations}}
+
+{{availability_sentence}}
+My CV is attached for your review, and I welcome the opportunity to discuss how I can contribute to your team.
+
+Best regards,
+{{name}}
+{{contact_links}}`;
+
 export default function Profile() {
 
   
@@ -1063,17 +1079,57 @@ export default function Profile() {
                 Open to work
               </label>
 
-              <label className="block space-y-2 text-xs font-bold uppercase tracking-wide text-slate-400 sm:col-span-2 lg:col-span-3">
-                <span>Reusable cover letter / application statement</span>
+              <div className="space-y-2 text-xs font-bold uppercase tracking-wide text-slate-400 sm:col-span-2 lg:col-span-3">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="cover_letter">Reusable cover letter template</label>
+                  <button
+                    type="button"
+                    disabled={!isEditing}
+                    onClick={() => {
+                      if (
+                        profile.profile.cover_letter?.trim() &&
+                        !window.confirm(
+                          'Replace your current cover letter with the starter template?'
+                        )
+                      ) {
+                        return;
+                      }
+
+                      setProfile((previous) => ({
+                        ...previous,
+                        profile: {
+                          ...previous.profile,
+                          cover_letter: starterCoverLetterTemplate,
+                        },
+                      }));
+                    }}
+                    className="rounded-lg border border-emerald-700 px-3 py-1.5 text-[10px] font-bold normal-case tracking-normal text-emerald-300 hover:bg-emerald-950 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Use starter template
+                  </button>
+                </div>
                 <textarea
+                  id="cover_letter"
                   name="cover_letter"
-                  rows={5}
+                  rows={10}
                   disabled={!isEditing}
                   value={profile.profile.cover_letter || ''}
                   onChange={handleProfileChange}
                   className="w-full rounded-xl border border-slate-800 bg-slate-950/80 px-4 py-3 text-sm font-semibold normal-case text-slate-200 outline-none focus:ring-1 focus:ring-emerald-500 disabled:opacity-60"
                 />
-              </label>
+                <span className="block text-xs font-normal normal-case tracking-normal text-slate-500">
+                  Use tokens such as
+                  <code className="mx-1 text-slate-300">{'{{job_title}}'}</code>,
+                  <code className="mx-1 text-slate-300">{'{{company}}'}</code>,
+                  <code className="mx-1 text-slate-300">{'{{profile_summary}}'}</code>, and
+                  <code className="mx-1 text-slate-300">{'{{availability_sentence}}'}</code>
+                  to fill saved data. Edit the
+                  <code className="mx-1 text-slate-300">{'{{#engineering}}'}</code>
+                  and
+                  <code className="mx-1 text-slate-300">{'{{#operations}}'}</code>
+                  sections for role-specific text. Review these claims and your profile facts before saving.
+                </span>
+              </div>
             </div>
           </section>
 

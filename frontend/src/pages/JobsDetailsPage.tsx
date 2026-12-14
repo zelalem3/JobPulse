@@ -264,6 +264,7 @@ export default function JobDetailsPage() {
                   id: job.id,
                   title: job.title,
                   company: job.company,
+                  description: job.description,
                   source: job.source,
                   url: job.url,
                 },
