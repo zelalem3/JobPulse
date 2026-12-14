@@ -48,6 +48,7 @@ class AutoApplyApiTest extends TestCase
         ]);
         $job = JobListing::factory()->create([
             'title' => 'Laravel Developer',
+            'description' => 'Build Laravel APIs and maintain services.',
         ]);
 
         Sanctum::actingAs($user);
@@ -56,12 +57,21 @@ class AutoApplyApiTest extends TestCase
             'job_listing_id' => $job->id,
         ])
             ->assertCreated()
+            ->assertJsonPath('attempt.job_snapshot.title', 'Laravel Developer')
+            ->assertJsonPath('attempt.job_snapshot.description', 'Build Laravel APIs and maintain services.')
             ->json('attempt');
 
         $this->postJson("/api/auto-apply/attempts/{$attempt['id']}/result", [
             'status' => 'blocked',
             'site' => 'LinkedIn',
             'message' => 'A required application field needs review.',
+            'filled_fields' => [
+                [
+                    'label' => 'Email address',
+                    'name' => 'email',
+                    'value' => 'applicant@example.com',
+                ],
+            ],
         ])->assertOk();
 
         $this->postJson('/api/auto-apply/attempts', [
@@ -75,6 +85,42 @@ class AutoApplyApiTest extends TestCase
             'status' => 'blocked',
             'site' => 'LinkedIn',
         ]);
+
+        $otherUser = User::factory()->create();
+        AutoApplyAttempt::create([
+            'user_id' => $otherUser->id,
+            'job_listing_id' => JobListing::factory()->create()->id,
+            'status' => 'submitted',
+        ]);
+
+        $this->getJson('/api/auto-apply/attempts')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $attempt['id'])
+            ->assertJsonPath('data.0.filled_fields.0.value', 'applicant@example.com')
+            ->assertJsonPath('data.0.job_snapshot.description', 'Build Laravel APIs and maintain services.');
+
+        $job->delete();
+        $savedAttempt = AutoApplyAttempt::findOrFail($attempt['id']);
+        $this->assertNull($savedAttempt->job_listing_id);
+        $this->assertSame('Laravel Developer', $savedAttempt->job_snapshot['title']);
+    }
+
+    public function test_manual_attempts_are_recorded_without_an_alert(): void
+    {
+        $user = User::factory()->create();
+        $job = JobListing::factory()->create([
+            'title' => 'Support Engineer',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/auto-apply/manual-attempts', [
+            'job_listing_id' => $job->id,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('attempt.source', 'manual')
+            ->assertJsonPath('attempt.job_snapshot.title', 'Support Engineer');
     }
 
     public function test_daily_limit_prevents_starting_a_sixth_attempt(): void

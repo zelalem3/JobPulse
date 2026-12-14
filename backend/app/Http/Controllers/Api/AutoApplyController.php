@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AutoApplyAttempt;
-use App\Models\JobAlert;
 use App\Models\JobListing;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,17 +52,39 @@ class AutoApplyController extends Controller
         ]);
     }
 
+    public function index(Request $request)
+    {
+        return AutoApplyAttempt::query()
+            ->where('user_id', $request->user()->id)
+            ->with([
+                'job:id,company_id,title,description,location',
+                'job.company:id,name',
+            ])
+            ->orderByDesc('created_at')
+            ->paginate(20);
+    }
+
     public function start(Request $request)
+    {
+        return $this->startAttempt($request, false);
+    }
+
+    public function startManual(Request $request)
+    {
+        return $this->startAttempt($request, true);
+    }
+
+    private function startAttempt(Request $request, bool $manual)
     {
         $validated = $request->validate([
             'job_listing_id' => ['required', 'integer', 'exists:job_listings,id'],
         ]);
         $user = $request->user();
 
-        $result = DB::transaction(function () use ($user, $validated) {
+        $result = DB::transaction(function () use ($user, $validated, $manual) {
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-            if ($this->attemptsToday($user) >= self::DAILY_LIMIT) {
+            if (! $manual && $this->attemptsToday($user) >= self::DAILY_LIMIT) {
                 return ['error' => 'daily_limit'];
             }
 
@@ -75,24 +96,33 @@ class AutoApplyController extends Controller
             }
 
             $job = JobListing::query()
+                ->with('company')
                 ->where('is_active', true)
                 ->find($validated['job_listing_id']);
 
-            $alerts = $user->jobAlerts()
-                ->whereNotNull('auto_apply_since')
-                ->get();
+            if (! $job) {
+                return ['error' => 'job_unavailable'];
+            }
 
-            if (!$job || !$this->matchesAnyAlert($job, $alerts)) {
-                return ['error' => 'no_longer_matches'];
+            if (! $manual) {
+                $alerts = $user->jobAlerts()
+                    ->whereNotNull('auto_apply_since')
+                    ->get();
+
+                if (! $this->matchesAnyAlert($job, $alerts)) {
+                    return ['error' => 'no_longer_matches'];
+                }
             }
 
             $attempt = AutoApplyAttempt::create([
                 'user_id' => $user->id,
                 'job_listing_id' => $job->id,
                 'status' => 'starting',
+                'source' => $manual ? 'manual' : 'alert',
+                'job_snapshot' => $this->jobSnapshot($job),
             ]);
 
-            return ['attempt' => $attempt, 'job' => $job->load('company')];
+            return ['attempt' => $attempt, 'job' => $job];
         });
 
         if (isset($result['error'])) {
@@ -102,12 +132,25 @@ class AutoApplyController extends Controller
                 'message' => match ($result['error']) {
                     'daily_limit' => 'The daily auto-apply limit has been reached.',
                     'already_attempted' => 'An application was already attempted for this job.',
+                    'job_unavailable' => 'This job is no longer available.',
                     default => 'This job no longer matches an active alert.',
                 },
             ], $status);
         }
 
         return response()->json($result, 201);
+    }
+
+    private function jobSnapshot(JobListing $job): array
+    {
+        return [
+            'title' => $job->title,
+            'company' => $job->company?->name,
+            'description' => $job->description,
+            'location' => $job->location,
+            'source' => $job->source,
+            'url' => $job->url,
+        ];
     }
 
     public function report(Request $request, AutoApplyAttempt $attempt)
@@ -121,6 +164,11 @@ class AutoApplyController extends Controller
             ],
             'site' => ['nullable', 'string', 'max:255'],
             'message' => ['nullable', 'string', 'max:2000'],
+            'filled_fields' => ['sometimes', 'array', 'max:100'],
+            'filled_fields.*' => ['required', 'array:label,name,value'],
+            'filled_fields.*.label' => ['required', 'string', 'max:255'],
+            'filled_fields.*.name' => ['nullable', 'string', 'max:255'],
+            'filled_fields.*.value' => ['required', 'string', 'max:30000'],
         ]);
 
         if (in_array($attempt->status, ['submitted', 'submitted_unverified'], true)) {
@@ -141,6 +189,7 @@ class AutoApplyController extends Controller
     {
         return AutoApplyAttempt::query()
             ->where('user_id', $user->id)
+            ->where('source', 'alert')
             ->where('created_at', '>=', now()->startOfDay())
             ->count();
     }
@@ -154,7 +203,7 @@ class AutoApplyController extends Controller
                     $jobs->orWhere(function (Builder $match) use ($alert) {
                         $match->where('created_at', '>=', $alert->auto_apply_since)
                             ->where(function (Builder $text) use ($alert) {
-                                $keyword = '%' . mb_strtolower(trim($alert->keyword)) . '%';
+                                $keyword = '%'.mb_strtolower(trim($alert->keyword)).'%';
                                 $text->whereRaw('LOWER(COALESCE(title, \'\')) LIKE ?', [$keyword])
                                     ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$keyword])
                                     ->orWhereRaw('LOWER(COALESCE(requirements, \'\')) LIKE ?', [$keyword]);
@@ -163,13 +212,13 @@ class AutoApplyController extends Controller
                         if ($alert->location) {
                             $location = mb_strtolower(trim($alert->location));
                             $match->whereRaw('LOWER(COALESCE(location, \'\')) LIKE ?', [
-                                '%' . $location . '%',
+                                '%'.$location.'%',
                             ]);
                         }
 
                         if ($alert->category) {
                             $match->whereRaw('LOWER(COALESCE(category, \'\')) LIKE ?', [
-                                '%' . mb_strtolower(trim($alert->category)) . '%',
+                                '%'.mb_strtolower(trim($alert->category)).'%',
                             ]);
                         }
                     });
@@ -191,23 +240,23 @@ class AutoApplyController extends Controller
         $category = mb_strtolower($job->category ?? '');
 
         foreach ($alerts as $alert) {
-            if (!$job->created_at || $job->created_at->lt($alert->auto_apply_since)) {
+            if (! $job->created_at || $job->created_at->lt($alert->auto_apply_since)) {
                 continue;
             }
 
             $keyword = mb_strtolower(trim($alert->keyword));
-            if ($keyword === '' || !str_contains($text, $keyword)) {
+            if ($keyword === '' || ! str_contains($text, $keyword)) {
                 continue;
             }
 
             if ($alert->location) {
                 $alertLocation = mb_strtolower(trim($alert->location));
-                if (!str_contains($location, $alertLocation)) {
+                if (! str_contains($location, $alertLocation)) {
                     continue;
                 }
             }
 
-            if ($alert->category && !str_contains($category, mb_strtolower(trim($alert->category)))) {
+            if ($alert->category && ! str_contains($category, mb_strtolower(trim($alert->category)))) {
                 continue;
             }
 

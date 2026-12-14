@@ -72,7 +72,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Alert-triggered auto-apply
     Route::get('auto-apply/next', [AutoApplyController::class, 'next']);
+    Route::get('auto-apply/attempts', [AutoApplyController::class, 'index']);
     Route::post('auto-apply/attempts', [AutoApplyController::class, 'start']);
+    Route::post('auto-apply/manual-attempts', [AutoApplyController::class, 'startManual']);
     Route::post('auto-apply/attempts/{attempt}/result', [AutoApplyController::class, 'report']);
 
     // Job Recommendation

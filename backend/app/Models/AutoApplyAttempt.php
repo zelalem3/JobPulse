@@ -11,14 +11,19 @@ class AutoApplyAttempt extends Model
         'user_id',
         'job_listing_id',
         'status',
+        'source',
         'site',
         'message',
+        'job_snapshot',
+        'filled_fields',
         'completed_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'job_snapshot' => 'array',
+            'filled_fields' => 'array',
             'completed_at' => 'datetime',
         ];
     }
