@@ -115,7 +115,7 @@ SCRAPERS = [
 
     TelegramChannelScraper("effoyjobs"),
 
-    JosadTelegramScraper("josad_software"),
+    # JosadTelegramScraper("josad_software"),
     EtcarrerTelegramScraper("etcareersjobs"),
     JobsEthioTelegramScraper("jobs_in_ethio"),
     NgoJobEthiopiaTelegramScraper("ngojobethiopia"),
@@ -933,5 +933,11 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\n\n⏹️  JobPulse scraper interrupted.")
     except Exception as e:
-        print(f"\n\n❌ Fatal scraper error: {e}")
-        logger.exception("Fatal scraper error")
+
+        print(
+            f"\n\n❌ Fatal scraper error: {e}"
+        )
+
+        logger.exception(
+            "Fatal scraper error"
+        )

@@ -180,7 +180,7 @@ Search and filter job opportunities collected from multiple sources.
 
 Discover relevant opportunities with match scores and matched or missing skills.
 
-![JobPulse Recommendations](docs/screenshots/recommendations.png)
+![JobPulse Recommendations](docs/screenshots/recommendation.png)
 
 ### 📊 Job Market Analytics
 
