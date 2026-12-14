@@ -10,6 +10,7 @@ import SourceDistributionCard from "../components/dashboard/SourceDistributionCa
 import TopCompaniesCard from "../components/dashboard/TopCompaniesCard";
 import SavedJobs from "../components/dashboard/SavedJobs";
 import RecommendedJobs from "../components/dashboard/RecommendedJobsSection";
+import BrowserExtensionInstallCard from "../components/dashboard/BrowserExtensionInstallCard";
 import TelegramBanner from "../components/dashboard/TelegramBanner";
 import Spinner from "../components/Spinner";
 
@@ -65,6 +66,8 @@ export default function DashboardPage() {
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
         <DashboardHeader />
+
+        <BrowserExtensionInstallCard />
 
         <TelegramBanner user={user} />
 
