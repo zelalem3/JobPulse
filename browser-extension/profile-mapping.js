@@ -96,7 +96,140 @@ globalThis.JobPulseProfileMapping = (() => {
     return [profile.salary_currency, amount, period].filter(Boolean).join(" ");
   }
 
-  function valueForField(label, profile) {
+  function companyName(job) {
+    if (typeof job?.company === "string") return job.company;
+    return job?.company?.name ?? job?.company_name ?? "";
+  }
+
+  function educationSummary(profile) {
+    const education = latestEntry(profile.education);
+    if (!education) return "";
+
+    const degree = String(education.degree ?? "").trim();
+    const field = String(education.field_of_study ?? "").trim();
+    const qualification =
+      degree && field && !degree.toLowerCase().includes(field.toLowerCase())
+        ? `${degree} in ${field}`
+        : degree || field;
+
+    return [qualification, education.institution]
+      .filter(Boolean)
+      .join(" at ");
+  }
+
+  function experienceSummary(profile) {
+    const experience = latestEntry(profile.work_experience);
+    if (!experience) return "";
+    return [experience.job_title, experience.company]
+      .filter(Boolean)
+      .join(" at ");
+  }
+
+  function profileSummary(profile, skills) {
+    const bio = String(profile.bio ?? "").trim();
+    if (bio) return bio;
+    const education = educationSummary(profile);
+    const experience = experienceSummary(profile);
+
+    return [
+      education ? `My education includes ${education}.` : "",
+      experience ? `My experience includes ${experience}.` : "",
+      skills ? `My skills include ${skills}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  function roleType(job) {
+    const heading = [job?.title, job?.category]
+      .filter((value) => typeof value === "string")
+      .join(" ")
+      .toLowerCase();
+    const details = [
+      job?.description,
+      job?.requirements,
+      job?.responsibilities,
+    ]
+      .filter((value) => typeof value === "string")
+      .join(" ")
+      .toLowerCase();
+    const engineeringRole =
+      /\b(software|developer|programmer|engineering|engineer|backend|frontend|full.?stack|devops|qa engineer)\b/;
+    const operationsRole =
+      /\b(operations|support|analyst|service desk|customer success|technical assistant)\b/;
+
+    if (engineeringRole.test(heading)) return "engineering";
+    if (operationsRole.test(heading)) return "operations";
+
+    if (engineeringRole.test(details)) return "engineering";
+    if (operationsRole.test(details)) return "operations";
+    return "";
+  }
+
+  function renderCoverLetter(template, profile, job = {}) {
+    if (typeof template !== "string" || !template.trim()) return "";
+
+    const company = companyName(job);
+    const title = String(job.title ?? job.job_title ?? "").trim();
+    const skills = Array.isArray(profile.skills)
+      ? profile.skills.filter(Boolean).join(", ")
+      : "";
+    const links = [
+      ["GitHub", profile.github_url],
+      ["Portfolio", profile.portfolio_url],
+      ["LinkedIn", profile.linkedin_url],
+    ]
+      .filter(([, url]) => Boolean(url))
+      .map(([label, url]) => `${label}: ${url}`)
+      .join("\n");
+    const availability = String(profile.availability ?? "").trim();
+    const values = {
+      job_title: title || "the role",
+      company,
+      company_clause: company ? ` at ${company}` : "",
+      name: profile.name ?? "",
+      headline: profile.headline ?? profile.role ?? "",
+      bio: profile.bio ?? "",
+      education_summary: educationSummary(profile),
+      experience_summary: experienceSummary(profile),
+      skills,
+      availability,
+      availability_sentence: availability
+        ? `My availability is ${availability}.`
+        : "",
+      profile_summary: profileSummary(profile, skills),
+      github_url: profile.github_url ?? "",
+      portfolio_url: profile.portfolio_url ?? "",
+      linkedin_url: profile.linkedin_url ?? "",
+      contact_links: links,
+    };
+    const activeRole = roleType(job);
+    let unresolvedToken = false;
+    let rendered = template.replace(
+      /\{\{#(engineering|operations)\}\}([\s\S]*?)\{\{\/\1\}\}/g,
+      (_, role, content) => (activeRole === role ? content : "")
+    );
+
+    rendered = rendered.replace(/\{\{([a-z_]+)\}\}/gi, (_, key) => {
+      const value = values[key.toLowerCase()];
+      if (value === undefined) {
+        unresolvedToken = true;
+        return "";
+      }
+      return String(value);
+    });
+
+    if (unresolvedToken || /\{\{|\}\}/.test(rendered)) return "";
+
+    return rendered
+      .replace(/[ \t]+/g, " ")
+      .replace(/[ \t]*\n[ \t]*/g, "\n")
+      .replace(/[ \t]+([.,])/g, "$1")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function valueForField(label, profile, job) {
     const nameParts = String(profile.name ?? "").trim().split(/\s+/);
     const firstName = nameParts.shift() ?? "";
     const lastName = nameParts.join(" ");
@@ -179,7 +312,7 @@ globalThis.JobPulseProfileMapping = (() => {
         : "";
     }
     if (/\b(cover letter|application statement)\b/.test(label)) {
-      return profile.cover_letter;
+      return renderCoverLetter(profile.cover_letter, profile, job);
     }
     if (/\b(company|organization|employer)\b/.test(label)) return "";
     if (/\b(full name|your name|applicant name|^name$)\b/.test(label)) return profile.name;
@@ -212,5 +345,5 @@ globalThis.JobPulseProfileMapping = (() => {
     return "";
   }
 
-  return { valueForField };
+  return { renderCoverLetter, valueForField };
 })();

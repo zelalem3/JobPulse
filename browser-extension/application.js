@@ -321,7 +321,23 @@ async function runApplication(context, site) {
       continue;
     }
 
-    const value = valueForField(label, context.profile);
+    const value = valueForField(label, context.profile, context.job);
+    if (
+      /\b(cover letter|application statement)\b/.test(label) &&
+      context.profile.cover_letter?.trim() &&
+      !value
+    ) {
+      await reportResult(
+        {
+          status: "blocked",
+          site: site.name,
+          message:
+            "JobPulse could not render your saved cover-letter template. Review its placeholders and saved profile details, then restart the application; nothing was submitted.",
+        },
+        context.job
+      );
+      return;
+    }
     if (value) setFieldValue(field, value);
   }
 

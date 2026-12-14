@@ -4,6 +4,10 @@ The extension uses the user's already signed-in browser session. It does not col
 
 The extension handles one active application at a time. Application data stays in `chrome.storage.session` for the newly opened tab, remains available for a retry after a block, and is cleared after a submission result or when the tab closes. Results are reported on the application tab and, when open, the JobPulse alerts page.
 
+## Modular cover letters
+
+The profile's reusable cover letter can be a template. Supported placeholders include `{{job_title}}`, `{{company}}`, `{{company_clause}}`, `{{name}}`, `{{headline}}`, `{{bio}}`, `{{profile_summary}}`, `{{education_summary}}`, `{{experience_summary}}`, `{{skills}}`, `{{availability}}`, `{{availability_sentence}}`, `{{github_url}}`, `{{portfolio_url}}`, `{{linkedin_url}}`, and `{{contact_links}}`. Optional `{{#engineering}}...{{/engineering}}` and `{{#operations}}...{{/operations}}` sections let the user maintain different paragraphs; the extension chooses a section using the job title and description, and omits both when it cannot identify a role type. These are keyword-based substitutions, not AI-generated claims. Review the starter text and saved profile details before using them. If a placeholder cannot be resolved, the extension blocks submission instead of sending an empty letter.
+
 ## Install for development
 
 1. Upload a CV of at most 5 MB and complete your profile in JobPulse.
