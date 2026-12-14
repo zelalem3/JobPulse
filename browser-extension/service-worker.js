@@ -64,7 +64,12 @@ async function loadApplicationProfile(apiBaseUrl, token) {
     headers,
   });
   if (!resumeResponse.ok) {
-    throw new Error("Could not download your saved CV from JobPulse.");
+    const errorBody = await resumeResponse.json().catch(() => null);
+    const detail =
+      typeof errorBody?.message === "string" ? `: ${errorBody.message}` : "";
+    throw new Error(
+      `Could not download your saved CV from JobPulse (HTTP ${resumeResponse.status})${detail}`
+    );
   }
 
   const bytes = new Uint8Array(await resumeResponse.arrayBuffer());
