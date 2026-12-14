@@ -56,7 +56,7 @@
         "https://ethiongojobs.com/*",
         "https://*.ethiongojobs.com/*"
       ],
-      "js": ["application.js"],
+      "js": ["profile-mapping.js", "application.js"],
       "run_at": "document_idle"
     }
   ]
