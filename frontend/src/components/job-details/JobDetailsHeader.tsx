@@ -9,6 +9,7 @@ import {
   Briefcase,
   DollarSign,
   Building2,
+  Zap,
 } from "lucide-react";
 import { JobDetails } from "../../types/jobDetails";
 
@@ -16,6 +17,9 @@ interface JobDetailsHeaderProps {
   job: JobDetails;
   isSaving: boolean;
   onToggleSave: () => void;
+  isAutoApplying: boolean;
+  autoApplyStarted: boolean;
+  onAutoApply: () => void;
 }
 
 function getInitials(name?: string | null): string {
@@ -30,6 +34,9 @@ export default function JobDetailsHeader({
   job,
   isSaving,
   onToggleSave,
+  isAutoApplying,
+  autoApplyStarted,
+  onAutoApply,
 }: JobDetailsHeaderProps) {
   const [copied, setCopied] = useState(false);
 
@@ -125,6 +132,22 @@ export default function JobDetailsHeader({
 
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          {job.url && (
+            <button
+              type="button"
+              onClick={onAutoApply}
+              disabled={isAutoApplying || autoApplyStarted}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 text-white font-black text-sm shadow-lg shadow-indigo-500/15 transition-all hover:-translate-y-0.5"
+            >
+              <Zap size={15} />
+              {isAutoApplying
+                ? "Preparing..."
+                : autoApplyStarted
+                  ? "Application started"
+                  : "Auto-apply"}
+            </button>
+          )}
+
           {job.url && (
             <a
               href={job.url}

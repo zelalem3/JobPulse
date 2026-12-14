@@ -17,13 +17,22 @@ class JobAlert extends Model
         'email_enabled',
         'telegram_enabled',
         'last_checked_at',
+        'auto_apply_since',
     ];
 
     protected $casts = [
         'email_enabled' => 'boolean',
         'telegram_enabled' => 'boolean',
         'last_checked_at' => 'datetime',
+        'auto_apply_since' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (JobAlert $alert) {
+            $alert->auto_apply_since ??= now();
+        });
+    }
 
     public function user()
     {
@@ -31,7 +40,7 @@ class JobAlert extends Model
     }
     public function deliveries()
     {
-    return $this->hasMany(JobAlertDelivery::class, 'job_alert_id');
+        return $this->hasMany(JobAlertDelivery::class, 'job_alert_id');
     }
-    
+
 }

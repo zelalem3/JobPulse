@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "JobPulse Auto Apply",
+  "version": "0.1.0",
+  "description": "Fill supported job applications from your JobPulse profile using your existing browser session.",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": [
+    "https://jobpulse-api-5zhn.onrender.com/*",
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*",
+    "https://linkedin.com/*",
+    "https://*.linkedin.com/*",
+    "https://afriworket.com/*",
+    "https://*.afriworket.com/*",
+    "https://*.hahu.jobs/*",
+    "https://hahu.jobs/*",
+    "https://ethiojobs.net/*",
+    "https://*.ethiojobs.net/*",
+    "https://ethiojobs.org.et/*",
+    "https://*.ethiojobs.org.et/*",
+    "https://ethiojobs.info/*",
+    "https://*.ethiojobs.info/*",
+    "https://ethiongojobs.com/*",
+    "https://*.ethiongojobs.com/*",
+    "https://job-pulse-five.vercel.app/*",
+    "http://localhost:5173/*",
+    "http://127.0.0.1:5173/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://job-pulse-five.vercel.app/*",
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*"
+      ],
+      "js": ["jobpulse-bridge.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://linkedin.com/*",
+        "https://*.linkedin.com/*",
+        "https://afriworket.com/*",
+        "https://*.afriworket.com/*",
+        "https://hahu.jobs/*",
+        "https://*.hahu.jobs/*",
+        "https://ethiojobs.net/*",
+        "https://*.ethiojobs.net/*",
+        "https://ethiojobs.org.et/*",
+        "https://*.ethiojobs.org.et/*",
+        "https://ethiojobs.info/*",
+        "https://*.ethiojobs.info/*",
+        "https://ethiongojobs.com/*",
+        "https://*.ethiongojobs.com/*"
+      ],
+      "js": ["application.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -29,6 +29,9 @@ export default function JobDetailsPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isAutoApplying, setIsAutoApplying] = useState(false);
+  const [autoApplyStarted, setAutoApplyStarted] = useState(false);
+  const [autoApplyMessage, setAutoApplyMessage] = useState<string | null>(null);
 
   const [skillMatch, setSkillMatch] = useState<SkillMatch>({
     match_score: 0,
@@ -38,6 +41,26 @@ export default function JobDetailsPage() {
 
   const [matchLoading, setMatchLoading] = useState<boolean>(true);
 
+  useEffect(() => {
+    const handleExtensionReport = (event: MessageEvent) => {
+      if (
+        event.source === window &&
+        event.origin === window.location.origin &&
+        event.data?.source === 'jobpulse-extension' &&
+        event.data?.type === 'AUTO_APPLY_REPORT' &&
+        String(event.data.result?.job?.id) === String(id)
+      ) {
+        setAutoApplyMessage(event.data.result?.message ?? 'Application status updated.');
+        if (event.data.result?.status === 'blocked' || event.data.result?.status === 'failed') {
+          setAutoApplyStarted(false);
+        }
+      }
+    };
+
+    window.addEventListener('message', handleExtensionReport);
+    return () => window.removeEventListener('message', handleExtensionReport);
+  }, [id]);
+
   /*
   |--------------------------------------------------------------------------
   | Fetch Job
@@ -46,6 +69,8 @@ export default function JobDetailsPage() {
 
   useEffect(() => {
     const fetchJob = async () => {
+      setAutoApplyStarted(false);
+      setAutoApplyMessage(null);
       if (!id) {
         setError("Invalid job listing.");
         setLoading(false);
@@ -62,6 +87,7 @@ export default function JobDetailsPage() {
         console.error("Error pulling database listing:", error);
         setError("Could not locate the requested job listing.");
         setJob(null);
+        setAutoApplyStarted(false);
       } finally {
         setLoading(false);
       }
@@ -157,6 +183,113 @@ export default function JobDetailsPage() {
     }
   };
 
+  const startAutoApply = async () => {
+    if (!job?.url || isAutoApplying) return;
+
+    try {
+      setIsAutoApplying(true);
+      setAutoApplyMessage(null);
+
+      const extensionInstalled = await new Promise<boolean>((resolve) => {
+        const timeout = window.setTimeout(() => {
+          window.removeEventListener('message', handleExtensionPing);
+          resolve(false);
+        }, 1000);
+        const handleExtensionPing = (event: MessageEvent) => {
+          if (
+            event.source === window &&
+            event.origin === window.location.origin &&
+            event.data?.source === 'jobpulse-extension' &&
+            event.data?.type === 'AUTO_APPLY_PONG'
+          ) {
+            window.clearTimeout(timeout);
+            window.removeEventListener('message', handleExtensionPing);
+            resolve(true);
+          }
+        };
+
+        window.addEventListener('message', handleExtensionPing);
+        window.postMessage(
+          { source: 'jobpulse-web', type: 'AUTO_APPLY_PING' },
+          window.location.origin
+        );
+      });
+
+      if (!extensionInstalled) {
+        setAutoApplyMessage(
+          'JobPulse browser extension not detected. Install and enable it, then try again.'
+        );
+        return;
+      }
+
+      const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+      const extensionResult = await new Promise<{ ok: boolean; message?: string }>(
+        (resolve) => {
+          let timeout = 0;
+          const handleExtensionResponse = (event: MessageEvent) => {
+            if (
+              event.source !== window ||
+              event.origin !== window.location.origin ||
+              event.data?.source !== 'jobpulse-extension' ||
+              event.data?.type !== 'AUTO_APPLY_START_RESULT' ||
+              event.data?.requestId !== requestId
+            ) {
+              return;
+            }
+
+            window.clearTimeout(timeout);
+            window.removeEventListener('message', handleExtensionResponse);
+            resolve(event.data.result);
+          };
+
+          window.addEventListener('message', handleExtensionResponse);
+          timeout = window.setTimeout(() => {
+            window.removeEventListener('message', handleExtensionResponse);
+            resolve({
+              ok: false,
+              message: 'JobPulse browser extension not detected. Install and enable it, then try again.',
+            });
+          }, 20000);
+          window.postMessage(
+            {
+              source: 'jobpulse-web',
+              type: 'AUTO_APPLY_START',
+              requestId,
+              payload: {
+                apiBaseUrl:
+                  import.meta.env.VITE_API_BASE_URL ||
+                  'https://jobpulse-api-5zhn.onrender.com',
+                job: {
+                  id: job.id,
+                  title: job.title,
+                  company: job.company,
+                  source: job.source,
+                  url: job.url,
+                },
+              },
+            },
+            window.location.origin
+          );
+        }
+      );
+
+      setAutoApplyMessage(
+        extensionResult.ok
+          ? extensionResult.message ?? 'Application opened. The extension will report its result on the job site.'
+          : extensionResult.message ?? 'Could not start auto-apply.'
+      );
+      setAutoApplyStarted(extensionResult.ok);
+    } catch (applyError) {
+      console.error('Unable to start auto-apply:', applyError);
+      setAutoApplyMessage(
+        'Could not prepare your application. Check that your profile and CV are available, then try again.'
+      );
+    } finally {
+      setIsAutoApplying(false);
+    }
+  };
+
   /*
   |--------------------------------------------------------------------------
   | Loading State
@@ -239,7 +372,18 @@ export default function JobDetailsPage() {
           job={job}
           isSaving={isSaving}
           onToggleSave={toggleSave}
+          isAutoApplying={isAutoApplying}
+          autoApplyStarted={autoApplyStarted}
+          onAutoApply={startAutoApply}
         />
+        {autoApplyMessage && (
+          <p
+            role="status"
+            className="rounded-xl border border-indigo-400/20 bg-indigo-400/5 px-4 py-3 text-sm text-indigo-200"
+          >
+            {autoApplyMessage}
+          </p>
+        )}
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">

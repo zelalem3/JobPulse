@@ -52,6 +52,11 @@ class JobListing extends Model
         );
     }
 
+    public function autoApplyAttempts()
+    {
+        return $this->hasMany(AutoApplyAttempt::class);
+    }
+
     public function scopeHighQuality($query)
     {
         return $query->where('quality_score', '>=', 80);

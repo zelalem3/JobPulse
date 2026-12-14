@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\TelegramWebhookController;
 use App\Http\Controllers\Api\TelegramController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\AutoApplyController;
 
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -24,6 +25,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('profile', [ProfileController::class, 'show']);
     Route::put('profile', [ProfileController::class, 'update']);
     Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+    Route::post('/profile/resume', [ProfileController::class, 'uploadResume']);
+    Route::get('/profile/resume', [ProfileController::class, 'downloadResume']);
+    Route::delete('/profile/resume', [ProfileController::class, 'deleteResume']);
 
     // Job Search
     Route::get('/jobs/search', [JobSearchController::class, 'search']);
@@ -65,6 +69,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('job-alerts', [AlertController::class, 'create']);
     Route::put('job-alerts/{id}', [AlertController::class, 'update']);
     Route::delete('job-alerts/{id}', [AlertController::class, 'destroy']);
+
+    // Alert-triggered auto-apply
+    Route::get('auto-apply/next', [AutoApplyController::class, 'next']);
+    Route::post('auto-apply/attempts', [AutoApplyController::class, 'start']);
+    Route::post('auto-apply/attempts/{attempt}/result', [AutoApplyController::class, 'report']);
 
     // Job Recommendation
     Route::get(

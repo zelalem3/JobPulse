@@ -269,6 +269,13 @@ export default function AlertsPage() {
                 Choose your keywords and locations, then manage your
                 alerts from one place.
               </p>
+              <p className="mt-3 max-w-xl text-xs leading-5 text-indigo-200/80">
+                New jobs matching these alerts are automatically applied to on
+                supported sites, up to 5 alert-driven attempts per day. Only
+                jobs posted after an alert is activated are queued. Keep the JobPulse
+                extension installed and your browser signed in; blocked
+                applications are reported here.
+              </p>
             </div>
 
             <a

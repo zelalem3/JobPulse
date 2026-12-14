@@ -237,6 +237,17 @@ Keep interesting opportunities organized for later.
 - 📂 Retrieve and manage saved opportunities.
 - 👤 Access saved listings through the application interface.
 
+### 🤖 Auto Apply
+
+Use the Chrome extension to start an application from a JobPulse job page or automatically when a newly saved job matches one of the user's alerts. Alert-based applications run while the browser is open and signed in to JobPulse, with a limit of five alert-driven attempts per day; existing listings are not backfilled. The extension uses the user's existing sign-in session on LinkedIn, Afriwork, HahuJobs, EthioJobs, or Ethio NGO Jobs, and never asks for job-site passwords.
+
+- 📄 Upload a private PDF, DOC, or DOCX CV to the profile.
+- 🧩 Fill fields that can be confidently matched to profile data.
+- ✅ Submit only when a clear final submit action is available and required fields are filled.
+- 🛑 Stop and report CAPTCHA, verification, unsupported forms, and unanswered required questions rather than bypassing them or guessing.
+
+The extension is an experimental first pass; it matches form labels rather than generating AI answers, and websites can change their forms. Some applications will require manual completion. Install instructions are in [`browser-extension/README.md`](./browser-extension/README.md). For production, configure `RESUME_DISK_DRIVER=s3` with private S3-compatible storage, or use a persistent private disk; the default local disk may be ephemeral on hosted services.
+
 ### 🔔 4. Job Alerts
 
 Monitor opportunities that match user-defined criteria.
