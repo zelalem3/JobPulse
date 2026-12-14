@@ -296,3 +296,21 @@ def job_exists(job) -> bool:
             conn.close()
         except Exception:
             pass
+
+
+def get_existing_job_urls(urls: list[str]) -> set[str]:
+    """Return which of the supplied job URLs already exist in the database."""
+    urls = list(dict.fromkeys(url for url in urls if url))
+    if not urls:
+        return set()
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT url FROM job_listings WHERE url = ANY(%s)",
+                (urls,),
+            )
+            return {row[0] for row in cur.fetchall()}
+    finally:
+        conn.close()

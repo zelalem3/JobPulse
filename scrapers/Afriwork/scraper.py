@@ -3,6 +3,7 @@ import asyncio
 import time
 from datetime import datetime
 from common.base_scraper import BaseScraper
+from common.database import get_existing_job_urls
 from common.models import JobListing
 from addskill import extract_skills
 
@@ -154,7 +155,7 @@ class AfriworkScraper(BaseScraper):
         )
 
     async def run(self):
-        """Paginate through all published/refreshed jobs."""
+        """Fetch new jobs, stopping at the first job already in the database."""
         limit = 30
         offset = 0
         all_results = []
@@ -166,13 +167,35 @@ class AfriworkScraper(BaseScraper):
             if not items:
                 break
 
+            page_urls = [
+                f"https://afriworket.com/jobs/{item.get('id')}"
+                for item in items
+            ]
+            existing_urls = await asyncio.to_thread(
+                get_existing_job_urls,
+                page_urls,
+            )
+
+            reached_existing_job = False
             for item in items:
+                job_url = f"https://afriworket.com/jobs/{item.get('id')}"
+                if job_url in existing_urls:
+                    print(
+                        f"[Afriwork] Reached previously saved job at "
+                        f"offset {offset}; stopping pagination."
+                    )
+                    reached_existing_job = True
+                    break
+
                 job_id = item.get("id")
                 if job_id and job_id in seen_ids:
                     continue
                 if job_id:
                     seen_ids.add(job_id)
                 all_results.append(self.parse(item))
+
+            if reached_existing_job:
+                break
 
             if len(items) < limit:
                 break
