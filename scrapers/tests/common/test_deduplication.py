@@ -1,9 +1,12 @@
+from datetime import datetime, timedelta, timezone
+
 from common.models import JobListing
 from common.deduplication import (
     normalize_url,
     generate_dedup_hash,
     prepare_dedup_data,
     same_url,
+    same_or_close_posted_at,
 )
 
 
@@ -52,6 +55,35 @@ def test_prepare_dedup_data_has_hash():
     assert len(data.dedup_hash) == 64  # sha256 hex
     assert data.title
     assert data.company
+
+
+def test_same_or_close_posted_at_handles_mixed_timezones():
+    aware = datetime(
+        2026, 12, 14, 12,
+        tzinfo=timezone(timedelta(hours=3)),
+    )
+    naive = datetime(2026, 12, 14, 9)
+
+    assert same_or_close_posted_at(
+        {"posted_at": aware},
+        {"posted_at": naive},
+    ) is True
+
+
+def test_same_or_close_posted_at_compares_elapsed_days():
+    first = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    within_limit = datetime(2026, 12, 6, tzinfo=timezone.utc)
+    outside_limit = datetime(2026, 12, 6, 0, 1, tzinfo=timezone.utc)
+
+    assert same_or_close_posted_at(
+        {"posted_at": first},
+        {"posted_at": within_limit},
+    ) is True
+    assert same_or_close_posted_at(
+        {"posted_at": first},
+        {"posted_at": outside_limit},
+    ) is False
+
 
 from common.deduplication import (
     normalize_text,

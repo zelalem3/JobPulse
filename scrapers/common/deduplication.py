@@ -20,7 +20,7 @@ from urllib.parse import (
 )
 from pathlib import Path
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Tuple, Any
 
 try:
@@ -181,7 +181,13 @@ def same_or_close_posted_at(
     t1, t2 = _ts(job1), _ts(job2)
     if t1 is None or t2 is None:
         return None
-    return abs((t1 - t2).days) <= max_days
+
+    def _as_utc(value: datetime) -> datetime:
+        if value.utcoffset() is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    return abs(_as_utc(t1) - _as_utc(t2)) <= timedelta(days=max_days)
 
 
 # ============================================================
