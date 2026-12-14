@@ -29,6 +29,10 @@ import JobsSidebarFilter from "../components/home/JobsSidebarFilter";
 import JobCard from "../components/home/JobCard";
 import PaginationControls from "../components/home/PaginationControls";
 import ScrollToTopOnPageChange from "../components/ScrollToTopOnPageChange";
+import {
+  applySearchParamUpdates,
+  parseArraySearchParam,
+} from "./jobs/searchParams";
 
 const ITEMS_PER_PAGE = 60;
 
@@ -113,36 +117,23 @@ export default function HomePage() {
   |--------------------------------------------------------------------------
   */
 
-  const parseArrayParam = (
-    value: string | null
-  ): string[] => {
-    if (!value) {
-      return [];
-    }
-
-    return value
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-  };
-
   const selectedSources =
-    parseArrayParam(
+    parseArraySearchParam(
       searchParams.get("source")
     );
 
   const selectedLocations =
-    parseArrayParam(
+    parseArraySearchParam(
       searchParams.get("location")
     );
 
   const selectedJobTypes =
-    parseArrayParam(
+    parseArraySearchParam(
       searchParams.get("job_type")
     );
 
   const selectedCategories =
-    parseArrayParam(
+    parseArraySearchParam(
       searchParams.get("category")
     );
 
@@ -201,25 +192,7 @@ export default function HomePage() {
       string | null
     >
   ) => {
-    const params =
-      new URLSearchParams(
-        searchParams
-      );
-
-    Object.entries(updates).forEach(
-      ([key, value]) => {
-        if (
-          value === null ||
-          value === ""
-        ) {
-          params.delete(key);
-        } else {
-          params.set(key, value);
-        }
-      }
-    );
-
-    setSearchParams(params);
+    setSearchParams(applySearchParamUpdates(searchParams, updates));
   };
 
   /*
