@@ -249,6 +249,20 @@ Use the Chrome extension to start an application from a JobPulse job page or aut
 
 The extension is an experimental first pass; it matches form labels rather than generating AI answers, and websites can change their forms. Some applications will require manual completion. Install instructions are in [`browser-extension/README.md`](./browser-extension/README.md). For production, configure `RESUME_DISK_DRIVER=s3` with private S3-compatible storage, or use a persistent private disk; the default local disk may be ephemeral on hosted services.
 
+An optional **background** worker is also available for LinkedIn, Hahu, and EthioJobs. It runs hourly through GitHub Actions, uses a separate default-off user setting, and keeps each portal password encrypted with Laravel's existing `APP_KEY`. It does not bypass CAPTCHA/MFA, fill unknown required questions, or submit forms outside the supported domains. A private GitHub repository is recommended because its scheduled runner temporarily receives the user's portal credentials.
+
+### Enable background auto-apply
+
+1. Deploy the backend changes and, after taking a database backup, run `php artisan migrate --force` from the Render API service shell (or your configured deploy process). Do not regenerate `APP_KEY`; existing encrypted credentials depend on it.
+2. Generate a long random worker token locally (for example, `openssl rand -hex 32`). Set it as `AUTO_APPLY_WORKER_TOKEN` in the Render API service environment, then deploy/restart the service. Never put this value in source code or chat.
+3. In the GitHub repository, open **Settings → Secrets and variables → Actions** and add:
+   - `JOBPULSE_API_URL`: the HTTPS backend origin, without a trailing `/api`.
+   - `JOBPULSE_AUTO_APPLY_WORKER_TOKEN`: the same token configured in Render.
+4. In JobPulse, upload a CV, create job alerts, open **Profile → Background Auto-Apply**, save credentials for LinkedIn, Hahu, and EthioJobs, then explicitly enable the feature. Credentials are write-only in the API and can be removed from this page.
+5. The workflow runs hourly. To run it immediately, open **Actions → Scheduled Background Auto-Apply → Run workflow**.
+
+Each user is limited to five alert-based attempts per day across the browser extension and background worker. Review each result in the auto-apply history. Site-specific form changes may cause a safe manual-review result; actual applications should be monitored before relying on automation.
+
 ### 🔔 4. Job Alerts
 
 Monitor opportunities that match user-defined criteria.

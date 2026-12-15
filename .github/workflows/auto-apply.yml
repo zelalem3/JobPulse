@@ -1,0 +1,43 @@
+name: Scheduled Background Auto-Apply
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: background-auto-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: scrapers
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install worker dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install requests==2.32.3 playwright==1.61.0
+          python -m unittest test_auto_apply_worker
+          python -m playwright install --with-deps chromium
+
+      - name: Run background auto-apply worker
+        env:
+          JOBPULSE_API_URL: ${{ secrets.JOBPULSE_API_URL }}
+          JOBPULSE_AUTO_APPLY_WORKER_TOKEN: ${{ secrets.JOBPULSE_AUTO_APPLY_WORKER_TOKEN }}
+        run: python auto_apply_worker.py

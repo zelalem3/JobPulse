@@ -134,11 +134,12 @@ class AutoApplyApiTest extends TestCase
             'title' => 'Laravel Developer',
         ]);
 
-        foreach (range(1, 5) as $_) {
+        foreach (range(1, 5) as $index) {
             AutoApplyAttempt::create([
                 'user_id' => $user->id,
                 'job_listing_id' => JobListing::factory()->create()->id,
                 'status' => 'blocked',
+                'source' => $index === 5 ? 'cron' : 'alert',
             ]);
         }
 

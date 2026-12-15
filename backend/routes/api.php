@@ -17,6 +17,9 @@ use App\Http\Controllers\Api\TelegramWebhookController;
 use App\Http\Controllers\Api\TelegramController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\AutoApplyController;
+use App\Http\Controllers\Api\AutoApplySettingsController;
+use App\Http\Controllers\Api\AutoApplyWorkerController;
+use App\Http\Middleware\AuthenticateAutoApplyWorker;
 
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -71,6 +74,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('job-alerts/{id}', [AlertController::class, 'destroy']);
 
     // Alert-triggered auto-apply
+    Route::get('auto-apply/settings', [AutoApplySettingsController::class, 'show']);
+    Route::put('auto-apply/settings', [AutoApplySettingsController::class, 'update']);
+    Route::put('auto-apply/credentials/{site}', [AutoApplySettingsController::class, 'storeCredential']);
+    Route::delete('auto-apply/credentials/{site}', [AutoApplySettingsController::class, 'deleteCredential']);
     Route::get('auto-apply/next', [AutoApplyController::class, 'next']);
     Route::get('auto-apply/attempts', [AutoApplyController::class, 'index']);
     Route::post('auto-apply/attempts', [AutoApplyController::class, 'start']);
@@ -85,6 +92,15 @@ Route::middleware('auth:sanctum')->group(function () {
         [RecommendationController::class, 'getRecommendation']
     );
 });
+
+Route::prefix('internal/auto-apply')
+    ->middleware([AuthenticateAutoApplyWorker::class, 'throttle:150,1'])
+    ->group(function () {
+        Route::post('/claim', [AutoApplyWorkerController::class, 'claim']);
+        Route::post('/attempts/{attempt}/authorize', [AutoApplyWorkerController::class, 'authorizeSubmission']);
+        Route::get('/attempts/{attempt}/resume', [AutoApplyWorkerController::class, 'resume']);
+        Route::post('/attempts/{attempt}/result', [AutoApplyWorkerController::class, 'report']);
+    });
 
 
 /*

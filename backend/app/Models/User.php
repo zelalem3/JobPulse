@@ -19,6 +19,7 @@ class User extends Authenticatable
         'telegram_chat_id',
         'telegram_username',
         'telegram_connected_at',
+        'auto_apply_enabled',
     ];
 
     protected $hidden = [
@@ -30,6 +31,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'telegram_connected_at' => 'datetime',
+        'auto_apply_enabled' => 'boolean',
     ];
 
     /**
@@ -99,5 +101,10 @@ class User extends Authenticatable
     public function profile()
     {
         return $this->hasOne(Profile::class);
+    }
+
+    public function jobSiteCredentials()
+    {
+        return $this->hasMany(JobSiteCredential::class);
     }
 }

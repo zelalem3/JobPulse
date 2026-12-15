@@ -355,8 +355,11 @@ class ProfileController extends Controller
 
         $profile->resume_path = null;
         $profile->save();
+        $user->forceFill(['auto_apply_enabled' => false])->save();
 
-        return response()->json(['message' => 'CV removed successfully.']);
+        return response()->json([
+            'message' => 'CV removed successfully. Background auto-apply has been disabled.',
+        ]);
     }
 
     private function isOwnedResumePath(?string $path, int $userId): bool

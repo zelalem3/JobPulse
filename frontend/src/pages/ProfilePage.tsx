@@ -25,6 +25,7 @@ import ProfileCollectionsEditor, {
 } from '../components/profile/ProfileCollectionsEditor';
 import TelegramAlertsTab from '../components/profile/TelegramAlertsTab';
 import ProfileSecurityTab from '../components/profile/ProfileSecurityTab';
+import AutoApplySettingsTab from '../components/profile/AutoApplySettingsTab';
 
 type EmploymentType =
   | 'full_time'
@@ -134,7 +135,7 @@ Best regards,
 export default function Profile() {
 
   
-  const [activeTab, setActiveTab] = useState<'info' | 'security' | 'telegram'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'security' | 'telegram' | 'auto-apply'>('info');
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -573,7 +574,7 @@ export default function Profile() {
 
         {/* Tabs */}
         <div className="flex border-b border-slate-800/80 gap-8">
-          {(['info', 'telegram', 'security'] as const).map((tab) => (
+          {(['info', 'telegram', 'security', 'auto-apply'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -588,6 +589,7 @@ export default function Profile() {
               {tab === 'info' && 'Account Details'}
               {tab === 'telegram' && 'Telegram Alerts'}
               {tab === 'security' && 'Security'}
+              {tab === 'auto-apply' && 'Background Auto-Apply'}
             </button>
           ))}
         </div>
@@ -1144,6 +1146,7 @@ export default function Profile() {
         
                 
         {activeTab === "telegram" && <TelegramAlertsTab user={user} />}
+        {activeTab === 'auto-apply' && <AutoApplySettingsTab />}
 
         {activeTab === "security" && (
           <ProfileSecurityTab

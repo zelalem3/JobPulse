@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AutoApplyAttempt;
 use App\Models\JobListing;
 use App\Models\User;
+use App\Services\AutoApplyMatcher;
 use App\Services\JobApplicationPageInspector;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -62,7 +62,7 @@ class AutoApplyController extends Controller
         }
     }
 
-    public function next(Request $request)
+    public function next(Request $request, AutoApplyMatcher $matcher)
     {
         $user = $request->user();
         $attemptsToday = $this->attemptsToday($user);
@@ -87,7 +87,7 @@ class AutoApplyController extends Controller
             ]);
         }
 
-        $job = $this->matchingJobs($user, $alerts)
+        $job = $matcher->matchingJobs($user, $alerts)
             ->with('company')
             ->orderByDesc('created_at')
             ->first();
@@ -111,24 +111,24 @@ class AutoApplyController extends Controller
             ->paginate(20);
     }
 
-    public function start(Request $request)
+    public function start(Request $request, AutoApplyMatcher $matcher)
     {
-        return $this->startAttempt($request, false);
+        return $this->startAttempt($request, $matcher, false);
     }
 
-    public function startManual(Request $request)
+    public function startManual(Request $request, AutoApplyMatcher $matcher)
     {
-        return $this->startAttempt($request, true);
+        return $this->startAttempt($request, $matcher, true);
     }
 
-    private function startAttempt(Request $request, bool $manual)
+    private function startAttempt(Request $request, AutoApplyMatcher $matcher, bool $manual)
     {
         $validated = $request->validate([
             'job_listing_id' => ['required', 'integer', 'exists:job_listings,id'],
         ]);
         $user = $request->user();
 
-        $result = DB::transaction(function () use ($user, $validated, $manual) {
+        $result = DB::transaction(function () use ($user, $validated, $manual, $matcher) {
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
             if (! $manual && $this->attemptsToday($user) >= self::DAILY_LIMIT) {
@@ -156,7 +156,7 @@ class AutoApplyController extends Controller
                     ->whereNotNull('auto_apply_since')
                     ->get();
 
-                if (! $this->matchesAnyAlert($job, $alerts)) {
+                if (! $matcher->matchesAnyAlert($job, $alerts)) {
                     return ['error' => 'no_longer_matches'];
                 }
             }
@@ -236,80 +236,8 @@ class AutoApplyController extends Controller
     {
         return AutoApplyAttempt::query()
             ->where('user_id', $user->id)
-            ->where('source', 'alert')
+            ->whereIn('source', ['alert', 'cron'])
             ->where('created_at', '>=', now()->startOfDay())
             ->count();
-    }
-
-    private function matchingJobs(User $user, $alerts): Builder
-    {
-        return JobListing::query()
-            ->where('is_active', true)
-            ->where(function (Builder $jobs) use ($alerts) {
-                foreach ($alerts as $alert) {
-                    $jobs->orWhere(function (Builder $match) use ($alert) {
-                        $match->where('created_at', '>=', $alert->auto_apply_since)
-                            ->where(function (Builder $text) use ($alert) {
-                                $keyword = '%'.mb_strtolower(trim($alert->keyword)).'%';
-                                $text->whereRaw('LOWER(COALESCE(title, \'\')) LIKE ?', [$keyword])
-                                    ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$keyword])
-                                    ->orWhereRaw('LOWER(COALESCE(requirements, \'\')) LIKE ?', [$keyword]);
-                            });
-
-                        if ($alert->location) {
-                            $location = mb_strtolower(trim($alert->location));
-                            $match->whereRaw('LOWER(COALESCE(location, \'\')) LIKE ?', [
-                                '%'.$location.'%',
-                            ]);
-                        }
-
-                        if ($alert->category) {
-                            $match->whereRaw('LOWER(COALESCE(category, \'\')) LIKE ?', [
-                                '%'.mb_strtolower(trim($alert->category)).'%',
-                            ]);
-                        }
-                    });
-                }
-            })
-            ->whereDoesntHave('autoApplyAttempts', function (Builder $attempts) use ($user) {
-                $attempts->where('user_id', $user->id);
-            });
-    }
-
-    private function matchesAnyAlert(JobListing $job, $alerts): bool
-    {
-        $text = mb_strtolower(implode(' ', array_filter([
-            $job->title,
-            $job->description,
-            $job->requirements,
-        ])));
-        $location = mb_strtolower($job->location ?? '');
-        $category = mb_strtolower($job->category ?? '');
-
-        foreach ($alerts as $alert) {
-            if (! $job->created_at || $job->created_at->lt($alert->auto_apply_since)) {
-                continue;
-            }
-
-            $keyword = mb_strtolower(trim($alert->keyword));
-            if ($keyword === '' || ! str_contains($text, $keyword)) {
-                continue;
-            }
-
-            if ($alert->location) {
-                $alertLocation = mb_strtolower(trim($alert->location));
-                if (! str_contains($location, $alertLocation)) {
-                    continue;
-                }
-            }
-
-            if ($alert->category && ! str_contains($category, mb_strtolower(trim($alert->category)))) {
-                continue;
-            }
-
-            return true;
-        }
-
-        return false;
     }
 }

@@ -22,6 +22,10 @@ return [
         'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
     ],
 
+    'auto_apply' => [
+        'worker_token' => env('AUTO_APPLY_WORKER_TOKEN'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
