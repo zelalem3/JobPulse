@@ -62,7 +62,9 @@ return [
 
         'resumes' => [
             'driver' => env('RESUME_DISK_DRIVER', 'local'),
-            'root' => storage_path('app/private'),
+            'root' => env('RESUME_DISK_DRIVER', 'local') === 'local'
+                ? storage_path('app/private')
+                : '',
             'key' => env('AWS_ACCESS_KEY_ID'),
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
             'region' => env('AWS_DEFAULT_REGION'),
