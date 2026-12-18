@@ -108,6 +108,24 @@ def test_normalize_category_consolidates_it(source_category):
     assert normalize_category(source_category) == "Software Development"
 
 
+@pytest.mark.parametrize(
+    ("source_category", "expected_category"),
+    [
+        ("Finance", "Finance & Accounting"),
+        ("Accounting", "Finance & Accounting"),
+        ("Marketing", "Business & Customer Relations"),
+        ("Sales", "Business & Customer Relations"),
+        ("Customer Service", "Business & Customer Relations"),
+        ("Human Resources", "People & Administration"),
+        ("Administration", "People & Administration"),
+        ("NGO & Humanitarian", "NGO"),
+        ("Aviation & Aerospace", "Engineering"),
+    ],
+)
+def test_normalize_category_groups_related_categories(source_category, expected_category):
+    assert normalize_category(source_category) == expected_category
+
+
 def test_infer_category_marketing():
     job = JobListing(
         title="Digital Marketing Specialist",
@@ -117,4 +135,4 @@ def test_infer_category_marketing():
         description="Run social media marketing campaigns",
         source="Test",
     )
-    assert infer_category(job) == "Marketing"
+    assert infer_category(job) == "Business & Customer Relations"

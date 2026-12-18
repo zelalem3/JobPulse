@@ -19,16 +19,29 @@ class JobsApiTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
-    public function test_legacy_it_categories_are_returned_as_software_development(): void
+    public function test_legacy_categories_are_returned_in_their_canonical_group(): void
     {
-        $categories = ['Data & AI', 'Cybersecurity'];
-        $jobs = array_map(
-            fn (string $category) => new JobListing(['category' => $category]),
-            $categories
-        );
+        $categoryGroups = [
+            'Data & AI' => 'Software Development',
+            'Cybersecurity' => 'Software Development',
+            'Finance' => 'Finance & Accounting',
+            'Accounting' => 'Finance & Accounting',
+            'Marketing' => 'Business & Customer Relations',
+            'Sales' => 'Business & Customer Relations',
+            'Customer Service' => 'Business & Customer Relations',
+            'Human Resources' => 'People & Administration',
+            'Administration' => 'People & Administration',
+            'NGO & Humanitarian' => 'NGO',
+            'Aviation & Aerospace' => 'Engineering',
+        ];
 
-        foreach ($jobs as $job) {
-            $this->assertSame('Software Development', $job->toArray()['category']);
+        foreach ($categoryGroups as $legacy => $canonical) {
+            $job = new JobListing(['category' => $legacy]);
+            $this->assertSame($canonical, $job->toArray()['category']);
+            $this->assertContains(
+                mb_strtolower($legacy),
+                JobListing::categoryValuesFor($canonical)
+            );
         }
     }
 }

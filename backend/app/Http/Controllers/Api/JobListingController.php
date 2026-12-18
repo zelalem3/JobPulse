@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\JobListing;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class JobListingController extends Controller
 {
@@ -64,7 +65,7 @@ class JobListingController extends Controller
                 array_map('trim', explode(',', $source))
             );
 
-            if (!empty($sources)) {
+            if (! empty($sources)) {
                 $query->whereIn('source', $sources);
             }
         }
@@ -80,7 +81,7 @@ class JobListingController extends Controller
                 array_map('trim', explode(',', $location))
             );
 
-            if (!empty($locations)) {
+            if (! empty($locations)) {
                 $query->whereIn('location', $locations);
             }
         }
@@ -96,7 +97,7 @@ class JobListingController extends Controller
                 array_map('trim', explode(',', $employmentType))
             );
 
-            if (!empty($types)) {
+            if (! empty($types)) {
                 $query->whereIn('employment_type', $types);
             }
         }
@@ -112,7 +113,7 @@ class JobListingController extends Controller
                 array_map('trim', explode(',', $experienceLevel))
             );
 
-            if (!empty($levels)) {
+            if (! empty($levels)) {
                 $query->whereIn('experience_level', $levels);
             }
         }
@@ -128,18 +129,27 @@ class JobListingController extends Controller
                 array_map('trim', explode(',', $category))
             );
 
-            if (!empty($categories)) {
+            if (! empty($categories)) {
                 $expanded = [];
+                $includeAllItCategories = false;
                 foreach ($categories as $name) {
-                    $expanded[] = $name;
-                    if (strcasecmp($name, 'Software Development') === 0) {
-                        $expanded = array_merge(
-                            $expanded,
-                            CategoryController::LEGACY_IT_CATEGORIES
-                        );
-                    }
+                    $canonical = JobListing::canonicalizeCategory($name);
+                    $includeAllItCategories = $includeAllItCategories
+                        || $canonical === 'Software Development';
+                    $expanded = array_merge(
+                        $expanded,
+                        $canonical !== null
+                            ? JobListing::categoryValuesFor($canonical)
+                            : [$name]
+                    );
                 }
-                $query->whereIn('category', array_values(array_unique($expanded)));
+                $filterValues = array_values(array_unique(array_map('mb_strtolower', $expanded)));
+                $query->where(function ($query) use ($filterValues, $includeAllItCategories) {
+                    $query->whereIn(DB::raw('LOWER(TRIM(category))'), $filterValues);
+                    if ($includeAllItCategories) {
+                        $query->orWhereRaw("LOWER(TRIM(category)) LIKE 'it%'");
+                    }
+                });
             }
         }
 
@@ -237,9 +247,9 @@ class JobListingController extends Controller
             'company',
         ])->where('is_active', true)->find($id);
 
-        if (!$job) {
+        if (! $job) {
             return response()->json([
-                'message' => 'Job not found.'
+                'message' => 'Job not found.',
             ], 404);
         }
 

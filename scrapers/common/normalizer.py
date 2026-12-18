@@ -882,17 +882,13 @@ CANONICAL_CATEGORIES = [
     "Software Development",
     "Engineering",
     "Healthcare",
-    "Finance",
-    "Accounting",
-    "Marketing",
-    "Sales",
-    "Human Resources",
+    "Finance & Accounting",
+    "Business & Customer Relations",
+    "People & Administration",
     "Education",
     "NGO",
-    "Customer Service",
     "Logistics",
     "Legal",
-    "Administration",
     "Other",
 ]
 
@@ -921,22 +917,34 @@ CATEGORY_ALIASES = {
     "healthcare": "Healthcare",
     "health": "Healthcare",
     "medical": "Healthcare",
-    "finance": "Finance",
-    "banking": "Finance",
-    "accounting": "Accounting",
-    "marketing": "Marketing",
-    "sales": "Sales",
-    "hr": "Human Resources",
-    "human resources": "Human Resources",
+    "finance": "Finance & Accounting",
+    "banking": "Finance & Accounting",
+    "accounting": "Finance & Accounting",
+    "finance and accounting": "Finance & Accounting",
+    "finance, accounting & banking": "Finance & Accounting",
+    "marketing": "Business & Customer Relations",
+    "sales": "Business & Customer Relations",
+    "marketing & sales": "Business & Customer Relations",
+    "marketing, sales & communications": "Business & Customer Relations",
+    "sales & marketing": "Business & Customer Relations",
+    "customer service": "Business & Customer Relations",
+    "customer support": "Business & Customer Relations",
+    "customer service & support": "Business & Customer Relations",
+    "hr": "People & Administration",
+    "human resources": "People & Administration",
+    "human resources & talent": "People & Administration",
+    "administration": "People & Administration",
+    "admin": "People & Administration",
+    "business administration": "People & Administration",
     "education": "Education",
     "ngo": "NGO",
+    "ngo & humanitarian": "NGO",
     "non profit": "NGO",
     "nonprofit": "NGO",
-    "customer service": "Customer Service",
+    "aviation & aerospace": "Engineering",
+    "aviation": "Engineering",
     "logistics": "Logistics",
     "legal": "Legal",
-    "admin": "Administration",
-    "administration": "Administration",
 }
 
 # Broadened and expanded keywords for high-accuracy identification
@@ -974,29 +982,29 @@ CATEGORY_KEYWORDS = {
         "healthcare", "health care", "medical officer", "midwife",
         "surgeon", "dentist", "public health", "biomedical"
     ],
-    "Finance": [
+    "Finance & Accounting": [
         "finance", "financial analyst", "banker", "banking", "fintech",
         "microfinance", "loan officer", "treasury", "investment analyst",
-        "risk manager", "portfolio manager"
-    ],
-    "Accounting": [
+        "risk manager", "portfolio manager",
         "accountant", "accounting", "auditor", "audit", "bookkeeper",
         "financial controller", "tax accountant", "cpa"
     ],
-    "Marketing": [
+    "Business & Customer Relations": [
         "marketing", "digital marketing", "brand manager", "seo",
         "social media manager", "content marketing", "growth marketer",
-        "copywriter", "public relations", "communications officer"
-    ],
-    "Sales": [
+        "copywriter", "public relations", "communications officer",
         "sales", "business development", "account manager",
         "sales representative", "sales executive", "account executive",
-        "channel partner", "telesales"
+        "channel partner", "telesales", "customer service", "call center",
+        "customer support", "help desk", "client service", "customer success",
+        "support specialist"
     ],
-    "Human Resources": [
+    "People & Administration": [
         "human resource", "human resources", "recruitment", "recruiter",
         "talent acquisition", "hr manager", "hr officer", "people operations",
-        "compensation and benefits"
+        "compensation and benefits", "administrative", "office administrator",
+        "executive assistant", "secretary", "office manager", "admin assistant",
+        "receptionist", "front desk"
     ],
     "Education": [
         "teacher", "lecturer", "instructor", "trainer", "principal",
@@ -1007,10 +1015,6 @@ CATEGORY_KEYWORDS = {
         "program officer", "international development", "community mobilizer",
         "grant writer", "civil society"
     ],
-    "Customer Service": [
-        "customer service", "call center", "customer support",
-        "help desk", "client service", "customer success", "support specialist"
-    ],
     "Logistics": [
         "logistics", "supply chain", "warehouse", "procurement",
         "fleet", "transport", "shipping", "inventory manager", "purchasing"
@@ -1018,11 +1022,6 @@ CATEGORY_KEYWORDS = {
     "Legal": [
         "lawyer", "legal officer", "attorney", "legal advisor", "counsel",
         "paralegal", "compliance officer"
-    ],
-    "Administration": [
-        "administrative", "office administrator", "executive assistant",
-        "secretary", "office manager", "admin assistant", "receptionist",
-        "front desk"
     ],
 }
 
@@ -1032,16 +1031,12 @@ CATEGORY_PRIORITY = [
     "Engineering",
     "Healthcare",
     "Legal",
-    "Accounting",
-    "Finance",
-    "Marketing",
-    "Sales",
-    "Human Resources",
+    "Finance & Accounting",
+    "Business & Customer Relations",
+    "People & Administration",
     "Education",
     "NGO",
-    "Customer Service",
     "Logistics",
-    "Administration",
 ]
 
 

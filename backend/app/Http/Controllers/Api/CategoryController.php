@@ -5,31 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\JobListing;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
     /**
      * Canonical job categories (must match scraper infer_category).
      */
-    public const CATEGORIES = [
-        'Software Development',
-        'Engineering',
-        'Healthcare',
-        'Finance',
-        'Accounting',
-        'Marketing',
-        'Sales',
-        'Human Resources',
-        'Education',
-        'NGO',
-        'Customer Service',
-        'Logistics',
-        'Legal',
-        'Administration',
-        'Other',
-    ];
-
-    public const LEGACY_IT_CATEGORIES = JobListing::LEGACY_IT_CATEGORIES;
+    public const CATEGORIES = JobListing::CATEGORIES;
 
     /**
      * List all categories with job counts.
@@ -46,33 +29,29 @@ class CategoryController extends Controller
             ->groupBy('category')
             ->pluck('jobs_count', 'category');
 
-        $categories = collect(self::CATEGORIES)->map(function (string $name) use ($counts) {
-            $jobsCount = (int) ($counts[$name] ?? 0);
-            if ($name === 'Software Development') {
-                $legacyNames = array_map('strtolower', self::LEGACY_IT_CATEGORIES);
-                foreach ($counts as $storedName => $count) {
-                    if (in_array(strtolower(trim((string) $storedName)), $legacyNames, true)) {
-                        $jobsCount += (int) $count;
-                    }
-                }
-            }
+        $canonicalCounts = $counts->reduce(function (array $totals, $count, $storedName) {
+            $canonicalName = JobListing::canonicalizeCategory($storedName);
+            $totals[$canonicalName] = ($totals[$canonicalName] ?? 0) + (int) $count;
 
+            return $totals;
+        }, []);
+
+        $categories = collect(self::CATEGORIES)->map(function (string $name) use ($canonicalCounts) {
             return [
                 'name' => $name,
                 'slug' => $this->toSlug($name),
-                'jobs_count' => $jobsCount,
+                'jobs_count' => (int) ($canonicalCounts[$name] ?? 0),
             ];
         })->values();
 
-        // Include extra categories only when they are not legacy IT categories.
-        $legacyNames = array_map('strtolower', self::LEGACY_IT_CATEGORIES);
         $extra = $counts->keys()
+            ->map(fn ($name) => JobListing::canonicalizeCategory((string) $name))
+            ->unique()
             ->reject(fn ($name) => in_array($name, self::CATEGORIES, true))
-            ->reject(fn ($name) => in_array(strtolower(trim((string) $name)), $legacyNames, true))
             ->map(fn ($name) => [
                 'name' => $name,
                 'slug' => $this->toSlug($name),
-                'jobs_count' => (int) $counts[$name],
+                'jobs_count' => (int) ($canonicalCounts[$name] ?? 0),
             ])
             ->values();
 
@@ -114,17 +93,17 @@ class CategoryController extends Controller
         $experienceLevel = $request->input('experience_level');
         $source = $request->input('source');
         $sort = $request->input('sort', 'newest');
+        $categoryValues = array_map(
+            'mb_strtolower',
+            JobListing::categoryValuesFor($categoryName)
+        );
 
         $query = JobListing::with(['skills', 'company'])
             ->where('is_active', true)
-            ->where(function ($q) use ($categoryName) {
+            ->where(function ($query) use ($categoryName, $categoryValues) {
+                $query->whereIn(DB::raw('LOWER(TRIM(category))'), $categoryValues);
                 if ($categoryName === 'Software Development') {
-                    $q->whereIn('category', array_merge(
-                        ['Software Development'],
-                        self::LEGACY_IT_CATEGORIES
-                    ));
-                } else {
-                    $q->where('category', $categoryName);
+                    $query->orWhereRaw("LOWER(TRIM(category)) LIKE 'it%'");
                 }
             });
 
@@ -141,28 +120,28 @@ class CategoryController extends Controller
 
         if ($location) {
             $locations = array_filter(array_map('trim', explode(',', $location)));
-            if (!empty($locations)) {
+            if (! empty($locations)) {
                 $query->whereIn('location', $locations);
             }
         }
 
         if ($employmentType) {
             $types = array_filter(array_map('trim', explode(',', $employmentType)));
-            if (!empty($types)) {
+            if (! empty($types)) {
                 $query->whereIn('employment_type', $types);
             }
         }
 
         if ($experienceLevel) {
             $levels = array_filter(array_map('trim', explode(',', $experienceLevel)));
-            if (!empty($levels)) {
+            if (! empty($levels)) {
                 $query->whereIn('experience_level', $levels);
             }
         }
 
         if ($source) {
             $sources = array_filter(array_map('trim', explode(',', $source)));
-            if (!empty($sources)) {
+            if (! empty($sources)) {
                 $query->whereIn('source', $sources);
             }
         }
@@ -201,6 +180,11 @@ class CategoryController extends Controller
     {
         $input = trim(urldecode($input));
 
+        $canonicalName = JobListing::canonicalizeCategory($input);
+        if (in_array($canonicalName, self::CATEGORIES, true)) {
+            return $canonicalName;
+        }
+
         // Exact match (case-insensitive)
         foreach (self::CATEGORIES as $name) {
             if (strcasecmp($name, $input) === 0) {
@@ -229,6 +213,7 @@ class CategoryController extends Controller
     {
         $slug = strtolower(trim($name));
         $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
+
         return trim($slug, '-');
     }
 }

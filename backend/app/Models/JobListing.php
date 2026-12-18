@@ -9,21 +9,61 @@ class JobListing extends Model
 {
     use HasFactory;
 
-    public const LEGACY_IT_CATEGORIES = [
-        'IT',
-        'ICT',
-        'IT & Telecom',
-        'IT & Software',
-        'IT & Professional',
-        'IT, Computer Science and Software Engineering',
-        'Information Technology',
-        'Information Systems',
-        'Computer Science',
-        'Software Engineering',
-        'Data & AI',
-        'Cybersecurity',
-        'Networking',
-        'Telecommunications & Tech',
+    public const CATEGORIES = [
+        'Software Development',
+        'Engineering',
+        'Healthcare',
+        'Finance & Accounting',
+        'Business & Customer Relations',
+        'People & Administration',
+        'Education',
+        'NGO',
+        'Logistics',
+        'Legal',
+        'Other',
+    ];
+
+    public const CATEGORY_ALIASES = [
+        'it' => 'Software Development',
+        'ict' => 'Software Development',
+        'it & telecom' => 'Software Development',
+        'it & software' => 'Software Development',
+        'it & professional' => 'Software Development',
+        'it, computer science and software engineering' => 'Software Development',
+        'information technology' => 'Software Development',
+        'information systems' => 'Software Development',
+        'computer science' => 'Software Development',
+        'software engineering' => 'Software Development',
+        'software' => 'Software Development',
+        'tech' => 'Software Development',
+        'technology' => 'Software Development',
+        'computer' => 'Software Development',
+        'data & ai' => 'Software Development',
+        'cybersecurity' => 'Software Development',
+        'networking' => 'Software Development',
+        'telecommunications & tech' => 'Software Development',
+        'finance' => 'Finance & Accounting',
+        'banking' => 'Finance & Accounting',
+        'accounting' => 'Finance & Accounting',
+        'finance and accounting' => 'Finance & Accounting',
+        'finance, accounting & banking' => 'Finance & Accounting',
+        'marketing' => 'Business & Customer Relations',
+        'sales' => 'Business & Customer Relations',
+        'marketing & sales' => 'Business & Customer Relations',
+        'marketing, sales & communications' => 'Business & Customer Relations',
+        'sales & marketing' => 'Business & Customer Relations',
+        'customer service' => 'Business & Customer Relations',
+        'customer support' => 'Business & Customer Relations',
+        'customer service & support' => 'Business & Customer Relations',
+        'hr' => 'People & Administration',
+        'human resources' => 'People & Administration',
+        'human resources & talent' => 'People & Administration',
+        'administration' => 'People & Administration',
+        'admin' => 'People & Administration',
+        'business administration' => 'People & Administration',
+        'ngo & humanitarian' => 'NGO',
+        'aviation & aerospace' => 'Engineering',
+        'aviation' => 'Engineering',
     ];
 
     protected $table = 'job_listings';
@@ -68,16 +108,33 @@ class JobListing extends Model
         }
 
         $normalized = mb_strtolower(trim($category));
-        $legacyCategories = array_map('mb_strtolower', self::LEGACY_IT_CATEGORIES);
 
-        if (
-            in_array($normalized, $legacyCategories, true)
-            || preg_match('/^it(?:\\b|[-, &])/i', trim($category))
-        ) {
+        if (isset(self::CATEGORY_ALIASES[$normalized])) {
+            return self::CATEGORY_ALIASES[$normalized];
+        }
+
+        foreach (self::CATEGORIES as $canonicalCategory) {
+            if (mb_strtolower($canonicalCategory) === $normalized) {
+                return $canonicalCategory;
+            }
+        }
+
+        if (preg_match('/^it(?:\\b|[-, &])/i', trim($category))) {
             return 'Software Development';
         }
 
         return $category;
+    }
+
+    public static function categoryValuesFor(string $category): array
+    {
+        return array_merge(
+            [$category],
+            array_keys(array_filter(
+                self::CATEGORY_ALIASES,
+                fn (string $canonicalCategory) => $canonicalCategory === $category
+            ))
+        );
     }
 
     public function company()
@@ -112,6 +169,7 @@ class JobListing extends Model
     {
         return $query->where('quality_score', '<', 50);
     }
+
     public function scopeByCategory($query, string $category)
     {
         return $query->where('category', $category);
