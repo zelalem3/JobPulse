@@ -880,9 +880,6 @@ def normalize_experience_level(value):
 # Fixed list users can filter by
 CANONICAL_CATEGORIES = [
     "Software Development",
-    "Data & AI",
-    "Cybersecurity",
-    "Networking",
     "Engineering",
     "Healthcare",
     "Finance",
@@ -904,6 +901,9 @@ CATEGORY_ALIASES = {
     "it": "Software Development",
     "ict": "Software Development",
     "it & telecom": "Software Development",
+    "it & software": "Software Development",
+    "it & professional": "Software Development",
+    "it, computer science and software engineering": "Software Development",
     "information technology": "Software Development",
     "information systems": "Software Development",
     "computer science": "Software Development",
@@ -912,6 +912,10 @@ CATEGORY_ALIASES = {
     "tech": "Software Development",
     "technology": "Software Development",
     "computer": "Software Development",
+    "data & ai": "Software Development",
+    "cybersecurity": "Software Development",
+    "networking": "Software Development",
+    "telecommunications & tech": "Software Development",
     "general": None,  # force re-infer
     "other": None,
     "healthcare": "Healthcare",
@@ -948,20 +952,14 @@ CATEGORY_KEYWORDS = {
         "devops", "site reliability", "sre", "qa engineer", "quality assurance",
         "test engineer", "systems analyst", "system analyst", "it support",
         "it specialist", "it officer", "information technology", "tech support",
-        "software architect", "application developer"
-    ],
-    "Data & AI": [
+        "software architect", "application developer",
         "data scientist", "data engineer", "data analyst", "machine learning",
         "artificial intelligence", "ml engineer", "ai engineer", "deep learning",
         "business intelligence", "power bi", "tableau", "data science", "big data",
-        "nlp", "computer vision", "analytics engineer"
-    ],
-    "Cybersecurity": [
+        "nlp", "computer vision", "analytics engineer",
         "cybersecurity", "cyber security", "information security", "infosec",
         "soc analyst", "penetration test", "pentester", "security engineer",
-        "security analyst", "cyber threat", "vulnerability assessor"
-    ],
-    "Networking": [
+        "security analyst", "cyber threat", "vulnerability assessor",
         "network engineer", "network administrator", "system administrator",
         "systems administrator", "network admin", "sysadmin", "infrastructure engineer",
         "network specialist", "cloud architect", "cloud engineer"
@@ -1030,10 +1028,7 @@ CATEGORY_KEYWORDS = {
 
 # Priority order for disambiguation
 CATEGORY_PRIORITY = [
-    "Cybersecurity",
-    "Data & AI",
     "Software Development",
-    "Networking",
     "Engineering",
     "Healthcare",
     "Legal",

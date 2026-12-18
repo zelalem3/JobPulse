@@ -10,6 +10,7 @@ from common.normalizer import (
     normalize_location,
     normalize_employment_type,
     normalize_experience_level,
+    normalize_category,
     infer_category,
 )
 from common.models import JobListing
@@ -88,6 +89,23 @@ def test_infer_category_software():
         source="Test",
     )
     assert infer_category(job) == "Software Development"
+
+
+@pytest.mark.parametrize(
+    "source_category",
+    [
+        "IT",
+        "ICT",
+        "IT & Telecom",
+        "IT & Software",
+        "Information Technology",
+        "Data & AI",
+        "Cybersecurity",
+        "Networking",
+    ],
+)
+def test_normalize_category_consolidates_it(source_category):
+    assert normalize_category(source_category) == "Software Development"
 
 
 def test_infer_category_marketing():

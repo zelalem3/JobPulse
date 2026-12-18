@@ -129,7 +129,17 @@ class JobListingController extends Controller
             );
 
             if (!empty($categories)) {
-                $query->whereIn('category', $categories);
+                $expanded = [];
+                foreach ($categories as $name) {
+                    $expanded[] = $name;
+                    if (strcasecmp($name, 'Software Development') === 0) {
+                        $expanded = array_merge(
+                            $expanded,
+                            CategoryController::LEGACY_IT_CATEGORIES
+                        );
+                    }
+                }
+                $query->whereIn('category', array_values(array_unique($expanded)));
             }
         }
 
@@ -211,10 +221,9 @@ class JobListingController extends Controller
                 ->where('is_active', true)
                 ->whereNotNull('category')
                 ->where('category', '!=', '')
-                ->distinct()
-                ->orderBy('category')
-                ->pluck('category')
-                ->values(),
+                ->exists()
+                    ? CategoryController::CATEGORIES
+                    : [],
         ]);
     }
 

@@ -13,9 +13,6 @@ class CategoryController extends Controller
      */
     public const CATEGORIES = [
         'Software Development',
-        'Data & AI',
-        'Cybersecurity',
-        'Networking',
         'Engineering',
         'Healthcare',
         'Finance',
@@ -30,6 +27,23 @@ class CategoryController extends Controller
         'Legal',
         'Administration',
         'Other',
+    ];
+
+    public const LEGACY_IT_CATEGORIES = [
+        'IT',
+        'ICT',
+        'IT & Telecom',
+        'IT & Software',
+        'IT & Professional',
+        'IT, Computer Science and Software Engineering',
+        'Information Technology',
+        'Information Systems',
+        'Computer Science',
+        'Software Engineering',
+        'Data & AI',
+        'Cybersecurity',
+        'Networking',
+        'Telecommunications & Tech',
     ];
 
     /**
@@ -48,16 +62,28 @@ class CategoryController extends Controller
             ->pluck('jobs_count', 'category');
 
         $categories = collect(self::CATEGORIES)->map(function (string $name) use ($counts) {
+            $jobsCount = (int) ($counts[$name] ?? 0);
+            if ($name === 'Software Development') {
+                $legacyNames = array_map('strtolower', self::LEGACY_IT_CATEGORIES);
+                foreach ($counts as $storedName => $count) {
+                    if (in_array(strtolower(trim((string) $storedName)), $legacyNames, true)) {
+                        $jobsCount += (int) $count;
+                    }
+                }
+            }
+
             return [
                 'name' => $name,
                 'slug' => $this->toSlug($name),
-                'jobs_count' => (int) ($counts[$name] ?? 0),
+                'jobs_count' => $jobsCount,
             ];
         })->values();
 
-        // Include any extra categories present in DB but not in the canonical list
+        // Include extra categories only when they are not legacy IT categories.
+        $legacyNames = array_map('strtolower', self::LEGACY_IT_CATEGORIES);
         $extra = $counts->keys()
             ->reject(fn ($name) => in_array($name, self::CATEGORIES, true))
+            ->reject(fn ($name) => in_array(strtolower(trim((string) $name)), $legacyNames, true))
             ->map(fn ($name) => [
                 'name' => $name,
                 'slug' => $this->toSlug($name),
@@ -106,7 +132,16 @@ class CategoryController extends Controller
 
         $query = JobListing::with(['skills', 'company'])
             ->where('is_active', true)
-            ->where('category', $categoryName);
+            ->where(function ($q) use ($categoryName) {
+                if ($categoryName === 'Software Development') {
+                    $q->whereIn('category', array_merge(
+                        ['Software Development'],
+                        self::LEGACY_IT_CATEGORIES
+                    ));
+                } else {
+                    $q->where('category', $categoryName);
+                }
+            });
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
