@@ -18,4 +18,17 @@ class JobsApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data');
     }
+
+    public function test_legacy_it_categories_are_returned_as_software_development(): void
+    {
+        $categories = ['Data & AI', 'Cybersecurity'];
+        $jobs = array_map(
+            fn (string $category) => new JobListing(['category' => $category]),
+            $categories
+        );
+
+        foreach ($jobs as $job) {
+            $this->assertSame('Software Development', $job->toArray()['category']);
+        }
+    }
 }

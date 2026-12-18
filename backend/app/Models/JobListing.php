@@ -9,6 +9,23 @@ class JobListing extends Model
 {
     use HasFactory;
 
+    public const LEGACY_IT_CATEGORIES = [
+        'IT',
+        'ICT',
+        'IT & Telecom',
+        'IT & Software',
+        'IT & Professional',
+        'IT, Computer Science and Software Engineering',
+        'Information Technology',
+        'Information Systems',
+        'Computer Science',
+        'Software Engineering',
+        'Data & AI',
+        'Cybersecurity',
+        'Networking',
+        'Telecommunications & Tech',
+    ];
+
     protected $table = 'job_listings';
 
     protected $fillable = [
@@ -37,6 +54,30 @@ class JobListing extends Model
             'posted_at' => 'datetime',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function getCategoryAttribute(?string $value): ?string
+    {
+        return self::canonicalizeCategory($value);
+    }
+
+    public static function canonicalizeCategory(?string $category): ?string
+    {
+        if ($category === null) {
+            return null;
+        }
+
+        $normalized = mb_strtolower(trim($category));
+        $legacyCategories = array_map('mb_strtolower', self::LEGACY_IT_CATEGORIES);
+
+        if (
+            in_array($normalized, $legacyCategories, true)
+            || preg_match('/^it(?:\\b|[-, &])/i', trim($category))
+        ) {
+            return 'Software Development';
+        }
+
+        return $category;
     }
 
     public function company()

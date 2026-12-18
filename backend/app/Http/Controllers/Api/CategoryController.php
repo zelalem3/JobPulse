@@ -29,22 +29,7 @@ class CategoryController extends Controller
         'Other',
     ];
 
-    public const LEGACY_IT_CATEGORIES = [
-        'IT',
-        'ICT',
-        'IT & Telecom',
-        'IT & Software',
-        'IT & Professional',
-        'IT, Computer Science and Software Engineering',
-        'Information Technology',
-        'Information Systems',
-        'Computer Science',
-        'Software Engineering',
-        'Data & AI',
-        'Cybersecurity',
-        'Networking',
-        'Telecommunications & Tech',
-    ];
+    public const LEGACY_IT_CATEGORIES = JobListing::LEGACY_IT_CATEGORIES;
 
     /**
      * List all categories with job counts.
