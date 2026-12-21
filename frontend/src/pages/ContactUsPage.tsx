@@ -28,7 +28,7 @@ const ContactUs = () => {
     const payload = {
       name: formData.get("name") as string,
       email: formData.get("email") as string,
-      subject: formData.get("subject") as string,
+      subject: (formData.get("subject") as string).trim().replace(/^./, (char) => char.toUpperCase()),
       message: formData.get("message") as string,
     };
 
