@@ -10,8 +10,7 @@ import {
   Sparkles,
   Loader2,
 } from "lucide-react";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+import api from "../services/axios";
 
 const ContactUs = () => {
   const [submitted, setSubmitted] = useState(false);
@@ -34,27 +33,19 @@ const ContactUs = () => {
     };
 
     try {
-      const res = await fetch(`${API_URL}/api/contact`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
+        const res = await api.post("/api/contact", payload);
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || "Failed to send message");
+        setSubmitted(true);
+        form.reset();
+      } catch (err: any) {
+        setError(
+          err.response?.data?.message ||
+          err.message ||
+          "Something went wrong. Please try again."
+        );
+      } finally {
+        setLoading(false);
       }
-
-      setSubmitted(true);
-      form.reset();
-    } catch (err: any) {
-      setError(err.message || "Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
   };
 
 

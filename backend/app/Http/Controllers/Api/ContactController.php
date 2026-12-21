@@ -19,8 +19,7 @@ class ContactController extends Controller
             'message' => 'required|string|max:5000',
         ]);
 
-        // Change this to your real email
-        $adminEmail = env('CONTACT_EMAIL', 'your-email@example.com');
+        $adminEmail = config('mail.contact_email');
 
         try {
             Mail::to($adminEmail)->send(
