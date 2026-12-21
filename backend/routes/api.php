@@ -20,7 +20,7 @@ use App\Http\Controllers\Api\AutoApplyController;
 use App\Http\Controllers\Api\AutoApplySettingsController;
 use App\Http\Controllers\Api\AutoApplyWorkerController;
 use App\Http\Middleware\AuthenticateAutoApplyWorker;
-
+use App\Http\Controllers\Api\ContactController;
 
 Route::middleware('auth:sanctum')->group(function () {
 
@@ -91,6 +91,9 @@ Route::middleware('auth:sanctum')->group(function () {
         '/job/recommendation/{job}',
         [RecommendationController::class, 'getRecommendation']
     );
+
+    Route::post('/contact', [ContactController::class, 'store'])
+    ->middleware('throttle:3,1');
 });
 
 Route::prefix('internal/auto-apply')
