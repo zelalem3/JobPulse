@@ -92,9 +92,12 @@ Route::middleware('auth:sanctum')->group(function () {
         [RecommendationController::class, 'getRecommendation']
     );
 
-    Route::post('/contact', [ContactController::class, 'store'])
-    ->middleware('throttle:3,1');
+    
 });
+
+Route::post('/contact', [ContactController::class, 'store'])
+    ->middleware('throttle:3,1');
+
 
 Route::prefix('internal/auto-apply')
     ->middleware([AuthenticateAutoApplyWorker::class, 'throttle:150,1'])
