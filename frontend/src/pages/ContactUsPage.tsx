@@ -8,15 +8,55 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Loader2,
 } from "lucide-react";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 const ContactUs = () => {
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitted(true);
+    setLoading(true);
+    setError(null);
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    const payload = {
+      name: formData.get("name") as string,
+      email: formData.get("email") as string,
+      subject: formData.get("subject") as string,
+      message: formData.get("message") as string,
+    };
+
+    try {
+      const res = await fetch(`${API_URL}/api/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || "Failed to send message");
+      }
+
+      setSubmitted(true);
+      form.reset();
+    } catch (err: any) {
+      setError(err.message || "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
+
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-300 font-sans relative overflow-hidden">
@@ -303,14 +343,29 @@ const ContactUs = () => {
                         className="w-full bg-slate-950/70 border border-slate-800 text-white px-4 py-3 rounded-xl text-sm placeholder:text-slate-600 resize-none focus:outline-none focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/10 transition-all"
                       />
                     </div>
+                    {error && (
+                        <div className="rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm px-4 py-3">
+                          {error}
+                        </div>
+                      )}
 
                     {/* Submit */}
                     <button
                       type="submit"
-                      className="w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold px-6 py-3.5 rounded-xl text-sm transition-all shadow-lg shadow-indigo-950/50 inline-flex items-center justify-center gap-2 border border-indigo-500/30"
+                      disabled={loading}
+                      className="w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold px-6 py-3.5 rounded-xl text-sm transition-all shadow-lg shadow-indigo-950/50 inline-flex items-center justify-center gap-2 border border-indigo-500/30"
                     >
-                      <Send size={16} />
-                      Send Message
+                      {loading ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          Sending...
+                        </>
+                      ) : (
+                        <>
+                          <Send size={16} />
+                          Send Message
+                        </>
+                      )}
                     </button>
 
                     <p className="text-[11px] text-center text-slate-600">
