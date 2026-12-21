@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
@@ -13,7 +12,7 @@ class ContactFormMail extends Mailable
     public function __construct(
         public string $name,
         public string $email,
-        public string $subject,
+        public string $emailSubject,
         public string $messageBody
     ) {}
 
@@ -21,7 +20,7 @@ class ContactFormMail extends Mailable
     {
         return $this
             ->replyTo($this->email, $this->name)
-            ->subject('JobPulse Contact: ' . $this->subject)
+            ->subject('JobPulse Contact: ' . $this->emailSubject)
             ->view('emails.contact-form');
     }
 }
